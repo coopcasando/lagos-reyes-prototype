@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Lagos de los Reyes — Prototipo Funcional</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs/qrcode.min.js"></script>
+<style>
+  :root{--brand:#0f5d4a;--brand-2:#13836a;--brand-3:#e8f5f1;--accent:#d4a93a;}
+  body{font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;}
+  .brand-bg{background:var(--brand);} .brand-text{color:var(--brand);}
+  .brand-grad{background:linear-gradient(135deg,#0f5d4a 0%,#13836a 60%,#1ba888 100%);}
+  .phone{width:380px;height:780px;border-radius:42px;background:#0a0a0a;padding:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.4),0 0 0 4px #1a1a1a;position:relative;}
+  .phone-screen{width:100%;height:100%;border-radius:30px;background:#f5f7f6;overflow:hidden;position:relative;display:flex;flex-direction:column;}
+  .phone-notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:130px;height:26px;background:#0a0a0a;border-radius:20px;z-index:10;}
+  .scroll-area{flex:1;overflow-y:auto;padding-bottom:80px;}
+  .scroll-area::-webkit-scrollbar{width:0;}
+  .nav-tabs{position:absolute;bottom:14px;left:14px;right:14px;background:white;border-radius:20px;height:64px;display:grid;grid-template-columns:repeat(5,1fr);box-shadow:0 8px 24px rgba(0,0,0,.08);}
+  .nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:#64748b;cursor:pointer;}
+  .nav-tab.active{color:var(--brand);} .nav-tab svg{width:22px;height:22px;}
+  .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;}
+  .table-zebra tr:nth-child(even) td{background:#f8fafc;}
+  .table-zebra th{background:#0f5d4a;color:white;font-weight:600;text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;}
+  .table-zebra th, .table-zebra td{padding:8px 10px;font-size:13px;border-bottom:1px solid #e5e7eb;}
+  .pk{color:#b45309;font-weight:600;} .fk{color:#1d4ed8;font-weight:600;}
+  details summary{cursor:pointer;list-style:none;} details summary::-webkit-details-marker{display:none;}
+  .er-card{border:1px solid #cbd5e1;border-radius:10px;background:white;padding:0;overflow:hidden;}
+  .er-card h4{background:var(--brand);color:white;font-weight:700;padding:8px 12px;font-size:13px;letter-spacing:.04em;}
+  .er-card ul{padding:6px 0;}
+  .er-card li{padding:5px 12px;font-size:12px;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:8px;}
+  .er-card li:last-child{border-bottom:none;}
+  .er-card .type{color:#64748b;font-family: ui-monospace, monospace; font-size:11px;}
+  .nav-link.active{background:var(--brand);color:white;}
+  .nav-link{transition:background .15s;} .nav-link:hover:not(.active){background:#e2e8f0;}
+  .kpi{background:white;border-radius:14px;padding:18px;border:1px solid #e2e8f0;}
+  .kpi .num{font-size:28px;font-weight:800;color:var(--brand);}
+  .pulse-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.7);}70%{box-shadow:0 0 0 10px rgba(34,197,94,0);}100%{box-shadow:0 0 0 0 rgba(34,197,94,0);}}
+  .toast{position:fixed;top:20px;right:20px;background:#0f5d4a;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:100;animation:slideIn .3s ease;}
+  .toast.error{background:#dc2626;} .toast.warn{background:#d4a93a;}
+  @keyframes slideIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:200;}
+  .modal.active{display:flex;}
+  .modal-card{background:white;border-radius:20px;padding:24px;max-width:520px;width:90%;max-height:90vh;overflow-y:auto;}
+  .input{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:14px;}
+  .input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,93,74,.1);}
+  .btn-primary{background:var(--brand);color:white;font-weight:600;padding:10px 18px;border-radius:8px;font-size:14px;}
+  .btn-primary:hover{background:var(--brand-2);}
+  .btn-secondary{background:white;border:1px solid #cbd5e1;color:#334155;font-weight:600;padding:10px 18px;border-radius:8px;font-size:14px;}
+  .btn-secondary:hover{background:#f1f5f9;}
+  #qrcode-host img, #qrcode-host canvas{margin:auto;}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+<div id="toast-container"></div>
+
+<header class="brand-bg text-white sticky top-0 z-30">
+  <div class="max-w-[1400px] mx-auto flex items-center justify-between px-6 py-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-white/15 grid place-items-center">
+        <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6"><path d="M3 18l4-6 5 4 4-6 5 8H3z" stroke="white" stroke-width="2" stroke-linejoin="round"/><circle cx="17" cy="6" r="2" fill="white"/></svg>
+      </div>
+      <div>
+        <div class="text-sm uppercase tracking-widest text-white/70">Prototipo funcional</div>
+        <div class="text-xl font-bold leading-none">Lagos de los Reyes <span class="text-white/60 font-normal text-sm">— Guerra, SDE</span></div>
+      </div>
+    </div>
+    <nav class="hidden md:flex items-center gap-1 bg-white/10 rounded-full p-1">
+      <button data-view="home"  class="view-btn px-4 py-2 rounded-full text-sm font-medium">Inicio</button>
+      <button data-view="mobile" class="view-btn px-4 py-2 rounded-full text-sm font-medium">App móvil</button>
+      <button data-view="admin"  class="view-btn px-4 py-2 rounded-full text-sm font-medium">Panel admin</button>
+      <button data-view="db"     class="view-btn px-4 py-2 rounded-full text-sm font-medium">Base de datos</button>
+      <button data-view="bi"     class="view-btn px-4 py-2 rounded-full text-sm font-medium">BI / Reportes</button>
+    </nav>
+    <button id="reset-data" class="hidden md:inline-block text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full" title="Reiniciar datos a demo">⟲ Reset</button>
+  </div>
+</header>
+
+<main class="max-w-[1400px] mx-auto px-6 py-8">
+
+<section class="view view-home">
+  <div class="brand-grad text-white rounded-3xl p-10 mb-8 shadow-xl">
+    <div class="grid md:grid-cols-2 gap-8 items-center">
+      <div>
+        <div class="uppercase text-sm tracking-[.3em] text-white/70 mb-2">Comunidad inteligente</div>
+        <h1 class="text-4xl md:text-5xl font-extrabold leading-tight">Una sola plataforma para gestionar Lagos de los Reyes</h1>
+        <p class="mt-4 text-white/85 text-lg">Cuentas por cobrar, pagos, control de acceso con QR, reservas del club y comunicaciones — organizado por <b>Etapa</b> y <b>Solar</b>.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <button data-view="mobile" class="view-btn bg-white text-emerald-800 font-semibold rounded-full px-5 py-2.5 shadow hover:bg-emerald-50">Probar app móvil</button>
+          <button data-view="admin" class="view-btn bg-white/15 ring-1 ring-white/30 text-white font-semibold rounded-full px-5 py-2.5 hover:bg-white/25">Probar panel admin</button>
+        </div>
+        <div class="mt-6 bg-white/10 rounded-xl p-4 ring-1 ring-white/20 text-sm">
+          <div class="font-bold mb-1">🟢 Prototipo en vivo</div>
+          Crear propietario, generar QR de visita, validar acceso en garita, registrar pagos y reservar áreas son acciones <b>reales</b>: los datos se guardan en tu navegador (localStorage) y se actualizan en todas las pantallas.
+        </div>
+      </div>
+      <div class="hidden md:block">
+        <div class="bg-white/10 backdrop-blur rounded-3xl p-6 ring-1 ring-white/20">
+          <div class="text-white/70 text-xs uppercase tracking-widest">Stats en vivo</div>
+          <div id="home-stats" class="grid grid-cols-2 gap-3 mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6">
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">💳</div><h3 class="text-lg font-bold mt-2">Cobros y pagos</h3><p class="text-slate-600 text-sm mt-1">Cuotas mensuales, pagos en caja, transferencia o tarjeta. Estado de cuenta en tiempo real.</p></div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">🔐</div><h3 class="text-lg font-bold mt-2">Control de acceso QR</h3><p class="text-slate-600 text-sm mt-1">Propietarios, visitantes, huéspedes y trabajadores entran y salen con QR validado en garita.</p></div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">🏊</div><h3 class="text-lg font-bold mt-2">Reservas de áreas</h3><p class="text-slate-600 text-sm mt-1">Club, piscina, gazebo, cancha — disponibilidad, reglas y cobro automático.</p></div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">📣</div><h3 class="text-lg font-bold mt-2">Comunicaciones</h3><p class="text-slate-600 text-sm mt-1">Anuncios masivos, push, correo, SMS y mensajería interna con la administración.</p></div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">📊</div><h3 class="text-lg font-bold mt-2">BI integrado</h3><p class="text-slate-600 text-sm mt-1">Cartera, mora, ingresos, ocupación, accesos por hora — métricas listas para decidir.</p></div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"><div class="text-emerald-700 text-2xl">👷</div><h3 class="text-lg font-bold mt-2">Personal y proveedores</h3><p class="text-slate-600 text-sm mt-1">Trabajadores con acceso por turnos, contratistas y rondas de seguridad.</p></div>
+  </div>
+</section>
+
+<!-- ============== APP MOVIL ============== -->
+<section class="view view-mobile hidden">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold">App móvil — Vista propietario</h2>
+      <p class="text-slate-600 text-sm">Sesión activa: <b id="active-prop-label">cargando…</b> · <button id="switch-prop" class="text-emerald-700 underline">cambiar</button></p>
+    </div>
+  </div>
+
+  <div class="flex flex-col lg:flex-row gap-8 items-start">
+    <div class="phone mx-auto">
+      <div class="phone-notch"></div>
+      <div class="phone-screen">
+        <div class="scroll-area" id="phone-content"></div>
+        <nav class="nav-tabs">
+          <div class="nav-tab" data-screen="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>Inicio</div>
+          <div class="nav-tab" data-screen="cuenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>Cuenta</div>
+          <div class="nav-tab" data-screen="qr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7M14 20h7"/></svg>Acceso</div>
+          <div class="nav-tab" data-screen="reservas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>Reservas</div>
+          <div class="nav-tab" data-screen="avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>Avisos</div>
+        </nav>
+      </div>
+    </div>
+
+    <div class="flex-1 space-y-4">
+      <div id="screen-info" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <h3 class="font-bold mb-3">Mapa de pantallas</h3>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="home">🏠 Dashboard</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="cuenta">💳 Estado de cuenta</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="pagar">💵 Pagar</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="qr">🔳 Mi QR</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="visita">👤 Autorizar visita</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="reservas">🏊 Reservar área</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="misreservas">📅 Mis reservas</button>
+          <button class="screen-pick text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-emerald-50" data-screen="avisos">📣 Anuncios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== ADMIN ============== -->
+<section class="view view-admin hidden">
+  <div class="grid grid-cols-12 gap-6">
+    <aside class="col-span-12 md:col-span-3 bg-white rounded-2xl p-3 border border-slate-200 h-fit">
+      <div class="px-3 py-2 mb-2 border-b border-slate-200">
+        <div class="text-xs text-slate-500 uppercase tracking-wider">Administración</div>
+        <div class="font-bold">Lagos de los Reyes</div>
+      </div>
+      <ul class="space-y-1 text-sm">
+        <li><button data-admin="dash"        class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg active">📊 Dashboard</button></li>
+        <li><button data-admin="propietarios" class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">🏘️ Propietarios y solares</button></li>
+        <li><button data-admin="cxc"         class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">📒 Cuentas por cobrar</button></li>
+        <li><button data-admin="pagos"       class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">💵 Registrar pagos</button></li>
+        <li><button data-admin="acceso"      class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">🚧 Control de acceso</button></li>
+        <li><button data-admin="garita"      class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">🛡️ Garita / validar QR</button></li>
+        <li><button data-admin="trabajadores" class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">👷 Trabajadores</button></li>
+        <li><button data-admin="reservas"    class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">📅 Reservas</button></li>
+        <li><button data-admin="comunic"     class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">📣 Comunicaciones</button></li>
+        <li><button data-admin="estados"     class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">🧾 Estados de cuenta</button></li>
+        <li><button data-admin="auditoria"   class="admin-nav nav-link w-full text-left px-3 py-2 rounded-lg">🔍 Auditoría</button></li>
+      </ul>
+    </aside>
+    <div class="col-span-12 md:col-span-9">
+      <div id="admin-content" class="bg-white rounded-2xl p-6 border border-slate-200"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== DB ============== -->
+<section class="view view-db hidden">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold">Esquema de Base de Datos — PostgreSQL 15+</h2>
+      <p class="text-slate-600 text-sm">Tablas organizadas por dominio. La ubicación se modela como <b>etapa</b> + <b>solar</b>.</p>
+    </div>
+    <div class="flex gap-2">
+      <button id="db-expand" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm">Expandir todo</button>
+      <button id="db-sql" class="px-3 py-2 rounded-lg brand-bg text-white text-sm font-semibold">Ver script SQL</button>
+    </div>
+  </div>
+  <div id="db-cards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  <div id="db-sql-box" class="hidden mt-8 bg-slate-900 text-emerald-200 rounded-2xl p-6 text-xs font-mono overflow-auto max-h-[600px]"></div>
+</section>
+
+<!-- ============== BI ============== -->
+<section class="view view-bi hidden">
+  <div class="mb-6">
+    <h2 class="text-2xl font-bold">BI / Reportes — KPIs por rol</h2>
+    <p class="text-slate-600 text-sm">Datos en vivo desde el navegador. Cada acción que hagas se refleja aquí.</p>
+  </div>
+  <div class="flex gap-2 mb-6 flex-wrap">
+    <button data-bi="finanzas" class="bi-tab px-4 py-2 rounded-full bg-emerald-700 text-white text-sm font-semibold">💰 Finanzas</button>
+    <button data-bi="acceso"   class="bi-tab px-4 py-2 rounded-full bg-white border border-slate-300 text-sm">🚧 Acceso</button>
+    <button data-bi="reservas" class="bi-tab px-4 py-2 rounded-full bg-white border border-slate-300 text-sm">🏊 Reservas</button>
+    <button data-bi="comunic"  class="bi-tab px-4 py-2 rounded-full bg-white border border-slate-300 text-sm">📣 Comunicaciones</button>
+    <button data-bi="seguridad" class="bi-tab px-4 py-2 rounded-full bg-white border border-slate-300 text-sm">🛡️ Seguridad</button>
+  </div>
+  <div id="bi-content"></div>
+</section>
+
+</main>
+
+<!-- Generic modal -->
+<div class="modal" id="modal">
+  <div class="modal-card" id="modal-card"></div>
+</div>
+
+<footer class="text-center py-8 text-xs text-slate-500">
+  Prototipo Lagos de los Reyes — Guerra, Santo Domingo Este • Datos guardados localmente en el navegador
+</footer>
+
+<script>
+/* =============================================================
+   DB — localStorage
+   ============================================================= */
+const DB_KEY = 'lagos_reyes_v3';
+const fmt = n => 'RD$ '+(Number(n)||0).toLocaleString('es-DO',{minimumFractionDigits:2,maximumFractionDigits:2});
+const uid = (p='ID') => p+'-'+Math.random().toString(36).slice(2,8).toUpperCase();
+const today = () => new Date().toISOString().slice(0,10);
+const nowISO = () => new Date().toISOString();
+const pad2 = n => String(n).padStart(2,'0');
+const fmtDate = iso => { if(!iso) return '—'; const d=new Date(iso); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const fmtDay = iso => { if(!iso) return '—'; const d=new Date(iso); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`; };
+
+let DB = null;
+
+function defaultDB(){
+  return {
+    propietarios: [
+      { id: uid('PROP'), cedula:'402-1234567-8', nombre:'María Almánzar', telefono:'829-555-0102', email:'maria@ejemplo.com', etapa:1, solar:114, cuota:4500, saldo:4500, creado: nowISO() },
+      { id: uid('PROP'), cedula:'402-9876543-2', nombre:'Pedro González', telefono:'809-555-0101', email:'pedro@ejemplo.com', etapa:1, solar:25,  cuota:4500, saldo:0, creado: nowISO() },
+      { id: uid('PROP'), cedula:'402-7766554-3', nombre:'Familia Rosario', telefono:'829-555-0211', email:'rosario@ejemplo.com', etapa:2, solar:48, cuota:4500, saldo:13500, creado: nowISO() },
+      { id: uid('PROP'), cedula:'402-1122334-5', nombre:'Lucia Méndez', telefono:'809-555-0144', email:'lucia@ejemplo.com', etapa:2, solar:91, cuota:4500, saldo:4500, creado: nowISO() },
+      { id: uid('PROP'), cedula:'001-3344556-7', nombre:'Carlos Báez', telefono:'809-555-0303', email:'carlos@ejemplo.com', etapa:3, solar:12, cuota:4500, saldo:0, creado: nowISO() },
+    ],
+    cxc: [],
+    pagos: [],
+    visitas: [],
+    accesos: [],
+    reservas: [],
+    anuncios: [
+      { id: uid('AN'), titulo:'Mantenimiento de la piscina', cuerpo:'La piscina estará cerrada el lunes 02/05 de 8am a 2pm para mantenimiento programado.', categoria:'Servicios', fecha: nowISO(), lecturas: 142 },
+      { id: uid('AN'), titulo:'Asamblea de propietarios — 15 mayo', cuerpo:'Sábado 15 de mayo a las 9:00am en el Salón del Club. Se discutirá el presupuesto 2026-2027.', categoria:'Importante', fecha: nowISO(), lecturas: 198 }
+    ],
+    trabajadores: [
+      { id: uid('TR'), nombre:'José Castillo', cedula:'402-1122334-5', cargo:'Jardinero', tipo:'Empleado', empresa:'Interno', turno:'L-S 7-15h', activo:true },
+      { id: uid('TR'), nombre:'Ana Mercedes', cedula:'001-7766554-3', cargo:'Limpieza áreas', tipo:'Empleada', empresa:'Interno', turno:'L-S 6-14h', activo:true },
+      { id: uid('TR'), nombre:'Luis Vargas', cedula:'402-9988776-5', cargo:'Guardia', tipo:'Seguridad', empresa:'SeguTotal SRL', turno:'22-6h', activo:true },
+    ],
+    auditoria: [],
+    activeProp: null,
+  };
+}
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    DB = raw ? JSON.parse(raw) : defaultDB();
+    if(!DB.activeProp) DB.activeProp = DB.propietarios[0]?.id || null;
+    // generar facturas iniciales si no hay
+    if(DB.cxc.length===0){
+      DB.propietarios.forEach(p=>{
+        if(p.saldo > 0){
+          DB.cxc.push({ id: uid('CXC'), propietario_id:p.id, concepto:'Mantenimiento mes actual', monto:p.cuota, emitido: today(), vence: today(), saldo:p.cuota, estado: p.saldo>p.cuota?'VENCIDA':'PENDIENTE' });
+          if(p.saldo > p.cuota){
+            DB.cxc.push({ id: uid('CXC'), propietario_id:p.id, concepto:'Mantenimiento mes anterior', monto:p.cuota, emitido: today(), vence: today(), saldo:p.cuota, estado: 'VENCIDA' });
+          }
+          if(p.saldo > p.cuota*2){
+            DB.cxc.push({ id: uid('CXC'), propietario_id:p.id, concepto:'Multa / cargos varios', monto:p.saldo - p.cuota*2, emitido: today(), vence: today(), saldo:p.saldo - p.cuota*2, estado: 'VENCIDA' });
+          }
+        }
+      });
+    }
+    saveDB();
+  }catch(e){ console.error(e); DB = defaultDB(); saveDB(); }
+}
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function audit(accion, tabla, detalle){ DB.auditoria.unshift({id:uid('AUD'), fecha:nowISO(), usuario:'admin.demo', accion, tabla, detalle}); if(DB.auditoria.length>50) DB.auditoria.length=50; saveDB(); }
+function activeProp(){ return DB.propietarios.find(p=>p.id===DB.activeProp) || DB.propietarios[0]; }
+
+/* =============================================================
+   UI helpers
+   ============================================================= */
+function toast(msg, type=''){
+  const t = document.createElement('div');
+  t.className = 'toast '+type;
+  t.textContent = msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>t.remove(), 3500);
+}
+function openModal(html){
+  document.getElementById('modal-card').innerHTML = html;
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('active'); }
+document.getElementById('modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
+
+/* =============================================================
+   NAVIGATION
+   ============================================================= */
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
+  document.querySelector('.view-'+name).classList.remove('hidden');
+  document.querySelectorAll('.view-btn').forEach(b=>b.classList.toggle('bg-white/30', b.dataset.view===name));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(name==='admin') renderAdmin('dash');
+  if(name==='db') renderDB();
+  if(name==='bi') renderBI('finanzas');
+  if(name==='mobile') { updateActiveLabel(); renderPhone('home'); }
+  if(name==='home') renderHomeStats();
+}
+document.querySelectorAll('.view-btn').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+document.getElementById('reset-data').addEventListener('click', ()=>{
+  if(confirm('Reiniciar todos los datos a los valores demo?')){ localStorage.removeItem(DB_KEY); loadDB(); toast('Datos reiniciados'); showView('home'); }
+});
+
+function renderHomeStats(){
+  const s = document.getElementById('home-stats');
+  if(!s) return;
+  const morosos = DB.propietarios.filter(p=>p.saldo>p.cuota).length;
+  const cartera = DB.propietarios.reduce((a,p)=>a+(p.saldo||0),0);
+  const visitasHoy = DB.visitas.filter(v=>v.creado.slice(0,10)===today()).length;
+  s.innerHTML = `
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">Propietarios</div><div class="text-2xl font-bold">${DB.propietarios.length}</div></div>
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">Cartera total</div><div class="text-2xl font-bold">${fmt(cartera)}</div></div>
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">En mora</div><div class="text-2xl font-bold">${morosos}</div></div>
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">Visitas hoy</div><div class="text-2xl font-bold">${visitasHoy}</div></div>
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">Reservas</div><div class="text-2xl font-bold">${DB.reservas.length}</div></div>
+    <div class="bg-white/10 rounded-xl p-3"><div class="text-xs text-white/70">Anuncios</div><div class="text-2xl font-bold">${DB.anuncios.length}</div></div>`;
+}
+
+function updateActiveLabel(){
+  const p = activeProp();
+  const lbl = document.getElementById('active-prop-label');
+  if(lbl && p) lbl.textContent = `${p.nombre} — Etapa ${p.etapa}, Solar ${p.solar}`;
+}
+
+document.getElementById('switch-prop').addEventListener('click', ()=>{
+  const opts = DB.propietarios.map(p=>`<option value="${p.id}" ${p.id===DB.activeProp?'selected':''}>${p.nombre} — Et.${p.etapa}, S.${p.solar}</option>`).join('');
+  openModal(`
+    <h3 class="text-xl font-bold mb-3">Cambiar propietario activo</h3>
+    <p class="text-sm text-slate-600 mb-3">Selecciona como qué propietario quieres ver la app móvil.</p>
+    <select id="sw-sel" class="input mb-4">${opts}</select>
+    <div class="flex gap-2 justify-end"><button class="btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn-primary" onclick="doSwitchProp()">Aplicar</button></div>
+  `);
+});
+function doSwitchProp(){
+  const id = document.getElementById('sw-sel').value;
+  DB.activeProp = id; saveDB();
+  updateActiveLabel(); renderPhone('home'); closeModal();
+  toast('Propietario activo cambiado');
+}
+
+/* =============================================================
+   PHONE SCREENS — FUNCTIONAL
+   ============================================================= */
+function tplLayout(title, body){
+  return `<div class="brand-grad text-white px-5 pt-12 pb-6"><div class="text-xs text-white/70">${title.cat||''}</div><div class="text-xl font-bold">${title.h||''}</div>${title.sub?`<div class="text-xs text-white/80 mt-1">${title.sub}</div>`:''}</div><div class="px-5 mt-4">${body}</div>`;
+}
+
+function screen_home(){
+  const p = activeProp();
+  if(!p) return `<div class="p-10 text-center text-slate-500">Sin propietarios. Crea uno desde el panel admin.</div>`;
+  const cxcsP = DB.cxc.filter(c=>c.propietario_id===p.id && c.saldo>0);
+  const proxRes = DB.reservas.filter(r=>r.propietario_id===p.id && r.fecha>=today()).sort((a,b)=>a.fecha.localeCompare(b.fecha))[0];
+  const ult = DB.anuncios.slice(0,2);
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-8">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs text-white/70">Hola,</div>
+          <div class="text-xl font-bold">${p.nombre.split(' ').slice(0,2).join(' ')}</div>
+          <div class="text-xs text-white/80">Etapa ${p.etapa} · Solar ${p.solar}</div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/15 grid place-items-center">🔔</div>
+      </div>
+      <div class="mt-5 bg-white/15 rounded-2xl p-4 backdrop-blur">
+        <div class="text-xs text-white/70 uppercase tracking-widest">Saldo pendiente</div>
+        <div class="text-3xl font-extrabold">${fmt(p.saldo)}</div>
+        <div class="text-xs text-white/80 mt-1">${cxcsP.length} cargo(s) • ${p.saldo>p.cuota?'Hay vencidos':'Mes actual'}</div>
+        <button onclick="renderPhone('pagar')" class="mt-3 bg-white text-emerald-800 font-semibold rounded-full px-4 py-2 text-sm">Pagar ahora</button>
+      </div>
+    </div>
+    <div class="px-5 -mt-4">
+      <div class="bg-white rounded-2xl p-4 shadow grid grid-cols-4 gap-3 text-center">
+        <button onclick="renderPhone('qr')" class="text-xs"><div class="w-12 h-12 mx-auto rounded-xl bg-emerald-100 grid place-items-center text-xl">🔳</div>Mi QR</button>
+        <button onclick="renderPhone('visita')" class="text-xs"><div class="w-12 h-12 mx-auto rounded-xl bg-amber-100 grid place-items-center text-xl">👤</div>Visita</button>
+        <button onclick="renderPhone('reservas')" class="text-xs"><div class="w-12 h-12 mx-auto rounded-xl bg-sky-100 grid place-items-center text-xl">🏊</div>Reservar</button>
+        <button onclick="renderPhone('avisos')" class="text-xs"><div class="w-12 h-12 mx-auto rounded-xl bg-rose-100 grid place-items-center text-xl">📣</div>Avisos</button>
+      </div>
+    </div>
+    <div class="px-5 mt-5">
+      <div class="flex items-center justify-between mb-2"><h3 class="font-bold">Avisos recientes</h3><button onclick="renderPhone('avisos')" class="text-xs text-emerald-700">Ver todo</button></div>
+      <div class="space-y-2">
+        ${ult.map(a=>`<div class="bg-white rounded-xl p-3 border border-slate-200 flex gap-3"><div class="text-xl">📣</div><div><div class="font-semibold text-sm">${a.titulo}</div><div class="text-xs text-slate-500">${fmtDay(a.fecha)} • ${a.cuerpo.slice(0,60)}…</div></div></div>`).join('')}
+        ${ult.length===0?'<div class="text-xs text-slate-500">Sin avisos</div>':''}
+      </div>
+    </div>
+    <div class="px-5 mt-5">
+      <h3 class="font-bold mb-2">Próxima reserva</h3>
+      ${proxRes ? `<div class="bg-white rounded-xl p-4 border border-slate-200 flex items-center gap-3"><div class="w-12 h-12 rounded-lg bg-emerald-700 text-white grid place-items-center font-bold text-sm">${proxRes.fecha.slice(8,10)}<br><span class="text-[10px] font-normal">${['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'][parseInt(proxRes.fecha.slice(5,7))-1]}</span></div><div><div class="font-semibold text-sm">${proxRes.area} — ${proxRes.descripcion||''}</div><div class="text-xs text-slate-500">${proxRes.hora_inicio} a ${proxRes.hora_fin} • ${proxRes.estado}</div></div></div>` : '<div class="text-xs text-slate-500">Sin reservas próximas</div>'}
+    </div>`;
+}
+
+function screen_cuenta(){
+  const p = activeProp();
+  const movs = [
+    ...DB.cxc.filter(c=>c.propietario_id===p.id).map(c=>({fecha:c.emitido, concepto:c.concepto, cargo:c.monto, abono:0, estado:c.estado})),
+    ...DB.pagos.filter(g=>g.propietario_id===p.id).map(g=>({fecha:g.fecha.slice(0,10), concepto:`Pago ${g.metodo} ref. ${g.referencia||g.recibo}`, cargo:0, abono:g.monto, estado:'APROBADO'}))
+  ].sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const totalPag = DB.pagos.filter(g=>g.propietario_id===p.id).reduce((a,g)=>a+g.monto,0);
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-6">
+      <div class="text-xs text-white/70">Estado de cuenta</div>
+      <div class="text-2xl font-bold">${fmt(p.saldo)}</div>
+      <div class="text-xs">Etapa ${p.etapa} · Solar ${p.solar}</div>
+      <div class="grid grid-cols-3 gap-2 mt-4 text-center text-xs">
+        <div class="bg-white/15 rounded-lg py-2"><div class="font-bold text-base">${fmt(p.saldo)}</div>Pendiente</div>
+        <div class="bg-white/15 rounded-lg py-2"><div class="font-bold text-base">${fmt(p.cuota)}</div>Cuota mes</div>
+        <div class="bg-white/15 rounded-lg py-2"><div class="font-bold text-base">${fmt(totalPag)}</div>Pagado</div>
+      </div>
+    </div>
+    <div class="px-5 mt-5">
+      <h3 class="font-bold mb-2">Movimientos</h3>
+      <div class="bg-white rounded-xl border border-slate-200 divide-y">
+        ${movs.length===0?'<div class="p-4 text-center text-sm text-slate-500">Sin movimientos</div>':movs.slice(0,12).map(m=>`<div class="p-3 flex justify-between"><div><div class="font-semibold text-sm">${m.concepto}</div><div class="text-xs text-slate-500">${m.fecha} • ${m.estado}</div></div><div class="${m.cargo?'text-rose-700':'text-emerald-700'} font-bold">${m.cargo?'+':'-'}${fmt(m.cargo||m.abono)}</div></div>`).join('')}
+      </div>
+      ${p.saldo>0?`<button onclick="renderPhone('pagar')" class="mt-4 w-full brand-bg text-white font-semibold rounded-xl py-3">Pagar ${fmt(p.saldo)}</button>`:'<div class="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center text-emerald-700 font-semibold">✅ Cuenta al día</div>'}
+    </div>`;
+}
+
+function screen_pagar(){
+  const p = activeProp();
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-6">
+      <div class="text-xs text-white/70">Total a pagar</div>
+      <div class="text-3xl font-extrabold">${fmt(p.saldo)}</div>
+      <div class="text-xs">Etapa ${p.etapa} · Solar ${p.solar}</div>
+    </div>
+    <div class="px-5 mt-5">
+      <h3 class="font-bold mb-2">Método de pago</h3>
+      <div class="space-y-2" id="metodo-pago">
+        <label class="bg-white rounded-xl p-3 border-2 border-emerald-700 flex items-center gap-3 cursor-pointer"><input type="radio" name="m" value="TARJETA" checked> 💳 Tarjeta de crédito / débito</label>
+        <label class="bg-white rounded-xl p-3 border border-slate-200 flex items-center gap-3 cursor-pointer"><input type="radio" name="m" value="TRANSFER"> 🏦 Transferencia bancaria</label>
+        <label class="bg-white rounded-xl p-3 border border-slate-200 flex items-center gap-3 cursor-pointer"><input type="radio" name="m" value="EFECTIVO"> 🧾 Pago presencial (caja)</label>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200 mt-4">
+        <label class="text-xs text-slate-500">Monto a pagar</label>
+        <input id="pay-monto" class="input mt-1" value="${p.saldo}" type="number" min="0" max="${p.saldo}" step="100"/>
+        <label class="text-xs text-slate-500 mt-3 block">Referencia / # de tarjeta o transferencia</label>
+        <input id="pay-ref" class="input mt-1" placeholder="Auto si tarjeta, # transfer si banco" value=""/>
+      </div>
+      <button onclick="doPagoMobile()" class="mt-4 w-full brand-bg text-white font-semibold rounded-xl py-3">Confirmar pago ${fmt(p.saldo)}</button>
+      <p class="text-[11px] text-slate-500 text-center mt-2">Procesado por Azul / Cardnet con encriptación SSL</p>
+    </div>`;
+}
+function doPagoMobile(){
+  const p = activeProp();
+  const monto = parseFloat(document.getElementById('pay-monto').value);
+  if(!monto || monto<=0) return toast('Monto inválido','error');
+  const metodo = document.querySelector('input[name="m"]:checked').value;
+  const ref = document.getElementById('pay-ref').value || (metodo==='TARJETA'?'AUTH-'+uid('').slice(3):'');
+  registrarPago(p.id, monto, metodo, ref);
+  toast('✅ Pago registrado: '+fmt(monto));
+  renderPhone('cuenta');
+}
+
+function screen_qr(){
+  const p = activeProp();
+  // payload de residente (rotativo c/5min)
+  const slot = Math.floor(Date.now()/(5*60*1000));
+  const payload = JSON.stringify({tipo:'RESIDENTE', prop_id:p.id, etapa:p.etapa, solar:p.solar, slot, exp:Date.now()+5*60*1000});
+  setTimeout(()=>{
+    const host = document.getElementById('qrcode-resid');
+    if(host){ host.innerHTML=''; new QRCode(host,{text:payload,width:220,height:220,colorDark:'#0f5d4a',colorLight:'#fff'}); }
+  },50);
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-6 text-center">
+      <div class="text-xs uppercase tracking-widest text-white/70">Mi código de acceso</div>
+      <div class="text-lg font-bold">${p.nombre}</div>
+      <div class="text-xs text-white/80">Etapa ${p.etapa} · Solar ${p.solar}</div>
+    </div>
+    <div class="px-5 mt-5 text-center">
+      <div class="bg-white rounded-3xl p-6 shadow-lg inline-block"><div id="qrcode-resid"></div></div>
+      <div class="mt-3 inline-flex items-center gap-2 bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-semibold"><span class="pulse-dot"></span>Activo · Renueva cada 5 min</div>
+      <div class="text-xs text-slate-500 mt-2">Muéstralo al guardia para entrar</div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200 mt-5 text-left text-sm">
+        <div class="flex justify-between mb-1"><span class="text-slate-500">Tipo</span><span class="font-semibold">Residente permanente</span></div>
+        <div class="flex justify-between mb-1"><span class="text-slate-500">Cédula</span><span class="font-semibold">${p.cedula}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Caducidad</span><span class="font-semibold">Sin vencimiento</span></div>
+      </div>
+      <button onclick="renderPhone('visita')" class="mt-4 w-full bg-white border border-slate-300 rounded-xl py-3 text-sm">+ Generar QR para visita</button>
+    </div>`;
+}
+
+function screen_visita(){
+  const p = activeProp();
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,16);
+  const nowDt = new Date().toISOString().slice(0,16);
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-6">
+      <div class="text-xs text-white/70">Autorizar visita</div>
+      <div class="text-xl font-bold">Generar QR temporal</div>
+      <div class="text-xs text-white/80">Para Etapa ${p.etapa} · Solar ${p.solar}</div>
+    </div>
+    <div class="px-5 mt-5 space-y-3">
+      <div class="bg-white rounded-xl p-4 border border-slate-200">
+        <label class="text-xs text-slate-500">Nombre completo del visitante</label>
+        <input id="v-nombre" class="input mt-1" placeholder="Ej: Juan Pérez Rodríguez"/>
+        <label class="text-xs text-slate-500 mt-3 block">Cédula</label>
+        <input id="v-cedula" class="input mt-1" placeholder="001-1112233-4"/>
+        <label class="text-xs text-slate-500 mt-3 block">Placa del vehículo (opcional)</label>
+        <input id="v-placa" class="input mt-1" placeholder="A123456"/>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200">
+        <label class="text-xs text-slate-500">Tipo de visita</label>
+        <select id="v-tipo" class="input mt-1">
+          <option value="VISITA">Visita social</option>
+          <option value="HUESPED">Huésped (varios días)</option>
+          <option value="DELIVERY">Delivery</option>
+          <option value="SERVICIO">Servicio técnico</option>
+        </select>
+        <div class="grid grid-cols-2 gap-3 mt-3">
+          <div><label class="text-xs text-slate-500">Desde</label><input id="v-desde" type="datetime-local" class="input mt-1" value="${nowDt}"/></div>
+          <div><label class="text-xs text-slate-500">Hasta</label><input id="v-hasta" type="datetime-local" class="input mt-1" value="${tomorrow}"/></div>
+        </div>
+      </div>
+      <button onclick="generarVisita()" class="w-full brand-bg text-white font-semibold rounded-xl py-3">🔳 Generar QR de acceso</button>
+      <div id="visita-result"></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900">
+        El visitante recibirá el QR por WhatsApp/SMS y deberá mostrarlo al guardia. Solo es válido en el rango horario indicado.
+      </div>
+    </div>`;
+}
+function generarVisita(){
+  const p = activeProp();
+  const nombre = document.getElementById('v-nombre').value.trim();
+  const cedula = document.getElementById('v-cedula').value.trim();
+  const placa = document.getElementById('v-placa').value.trim();
+  const tipo = document.getElementById('v-tipo').value;
+  const desde = document.getElementById('v-desde').value;
+  const hasta = document.getElementById('v-hasta').value;
+  if(!nombre || !cedula) return toast('Nombre y cédula son obligatorios','error');
+  if(!desde || !hasta) return toast('Indica horario válido','error');
+  if(new Date(hasta) <= new Date(desde)) return toast('La hora final debe ser posterior','error');
+
+  const visita = {
+    id: uid('VIS'),
+    propietario_id: p.id,
+    portador_nombre: nombre, portador_doc: cedula,
+    vehiculo_placa: placa,
+    tipo,
+    valido_desde: new Date(desde).toISOString(),
+    valido_hasta: new Date(hasta).toISOString(),
+    usos_max: 2, usos_actuales: 0,
+    estado:'ACTIVO',
+    creado: nowISO()
+  };
+  visita.payload = JSON.stringify({id:visita.id, tipo, nombre, ced:cedula, prop:p.id, etapa:p.etapa, solar:p.solar, des:visita.valido_desde, has:visita.valido_hasta});
+  DB.visitas.unshift(visita);
+  audit('INSERT','visitas',`QR ${visita.id} para ${nombre} (Et.${p.etapa} S.${p.solar})`);
+  saveDB();
+  toast('✅ QR generado y enviado al visitante');
+
+  const result = document.getElementById('visita-result');
+  result.innerHTML = `
+    <div class="bg-white rounded-xl p-4 border-2 border-emerald-700 text-center shadow-lg">
+      <div class="font-bold text-emerald-800 mb-2">QR generado · Vigente</div>
+      <div id="qrcode-visita" class="flex justify-center"></div>
+      <div class="text-xs text-slate-500 mt-3">${nombre} · ${cedula}${placa?' · '+placa:''}</div>
+      <div class="text-xs text-slate-700 mt-1">Vigente hasta <b>${fmtDate(visita.valido_hasta)}</b></div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button onclick="compartirVisita('${visita.id}','wapp')" class="bg-emerald-100 text-emerald-800 rounded-lg py-2 text-sm font-semibold">📱 WhatsApp</button>
+        <button onclick="compartirVisita('${visita.id}','sms')" class="bg-sky-100 text-sky-800 rounded-lg py-2 text-sm font-semibold">📨 SMS</button>
+      </div>
+      <div class="text-[10px] text-slate-400 mt-2 break-all">ID: ${visita.id}</div>
+    </div>`;
+  setTimeout(()=>new QRCode(document.getElementById('qrcode-visita'),{text:visita.payload,width:200,height:200,colorDark:'#0f5d4a',colorLight:'#fff'}),50);
+}
+function compartirVisita(id,canal){
+  const v = DB.visitas.find(x=>x.id===id);
+  if(!v) return;
+  toast(`Enviado por ${canal==='wapp'?'WhatsApp':'SMS'}`);
+}
+
+function screen_reservas(){
+  const areas = [
+    {nombre:'Piscina principal', icon:'🏊', tarifa:0, texto:'Cap. 40 · 8am-9pm', cap:40},
+    {nombre:'Salón del Club', icon:'🏛️', tarifa:2500, texto:'Cap. 80 · Eventos', cap:80},
+    {nombre:'Cancha de tenis', icon:'🎾', tarifa:300, texto:'2h máx · 6am-10pm', cap:4},
+    {nombre:'Gazebo BBQ', icon:'🌳', tarifa:800, texto:'Cap. 25 · con parrilla', cap:25},
+    {nombre:'Gimnasio', icon:'💪', tarifa:0, texto:'Cap. 12 · 5am-10pm', cap:12},
+  ];
+  return `
+    <div class="brand-grad text-white px-5 pt-12 pb-6">
+      <div class="text-xs text-white/70">Reservar área común</div>
+      <div class="text-xl font-bold">Áreas disponibles</div>
+    </div>
+    <div class="px-5 mt-5 space-y-3">
+      ${areas.map(a=>`<div class="bg-white rounded-xl border border-slate-200 overflow-hidden cursor-pointer" onclick='openReservaModal(${JSON.stringify(a).replace(/'/g,"&#39;")})'>
+        <div class="h-24 bg-gradient-to-br from-sky-300 to-emerald-400 grid place-items-center text-4xl">${a.icon}</div>
+        <div class="p-3"><div class="flex justify-between"><div class="font-bold">${a.nombre}</div><div class="text-xs ${a.tarifa===0?'text-emerald-700':'text-amber-700'} font-semibold">${a.tarifa===0?'Gratis':fmt(a.tarifa)+'/uso'}</div></div><div class="text-xs text-slate-500">${a.texto}</div></div>
+      </div>`).join('')}
+      <button onclick="renderPhone('misreservas')" class="w-full bg-white border border-slate-300 rounded-xl py-3 text-sm font-semibold">Ver mis reservas</button>
+    </div>`;
+}
+function openReservaModal(area){
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  openModal(`
+    <h3 class="text-xl font-bold mb-1">Reservar ${area.icon} ${area.nombre}</h3>
+    <p class="text-xs text-slate-500 mb-4">${area.texto} · Tarifa ${area.tarifa===0?'gratis':fmt(area.tarifa)}</p>
+    <label class="text-xs text-slate-500">Fecha</label>
+    <input id="r-fecha" type="date" class="input mt-1 mb-3" value="${tomorrow}" min="${today()}"/>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="text-xs text-slate-500">Hora inicio</label><input id="r-hi" type="time" class="input mt-1" value="14:00"/></div>
+      <div><label class="text-xs text-slate-500">Hora fin</label><input id="r-hf" type="time" class="input mt-1" value="20:00"/></div>
+    </div>
+    <label class="text-xs text-slate-500 mt-3 block">Descripción / motivo</label>
+    <input id="r-desc" class="input mt-1 mb-3" placeholder="Cumpleaños, evento, etc."/>
+    <label class="text-xs text-slate-500 block">Cantidad de personas</label>
+    <input id="r-cant" type="number" min="1" max="${area.cap}" class="input mt-1 mb-4" value="10"/>
+    <div class="flex gap-2 justify-end">
+      <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" onclick='confirmarReserva(${JSON.stringify(area).replace(/'/g,"&#39;")})'>Reservar ${area.tarifa>0?fmt(area.tarifa):''}</button>
+    </div>
+  `);
+}
+function confirmarReserva(area){
+  const p = activeProp();
+  const fecha = document.getElementById('r-fecha').value;
+  const hi = document.getElementById('r-hi').value;
+  const hf = document.getElementById('r-hf').value;
+  const desc = document.getElementById('r-desc').value;
+  const cant = parseInt(document.getElementById('r-cant').value);
+  if(!fecha || !hi || !hf) return toast('Faltan datos','error');
+  if(hf<=hi) return toast('Hora fin debe ser posterior','error');
+  if(cant>area.cap) return toast(`Excede capacidad (${area.cap})`,'error');
+  // chequear conflicto
+  const conflicto = DB.reservas.find(r=>r.area===area.nombre && r.fecha===fecha && r.estado!=='CANCELADA' && !(hf<=r.hora_inicio || hi>=r.hora_fin));
+  if(conflicto) return toast('Ya existe reserva en ese horario','error');
+
+  const reserva = { id: uid('RES'), propietario_id:p.id, area:area.nombre, fecha, hora_inicio:hi, hora_fin:hf, descripcion:desc, cant, monto:area.tarifa, estado: area.tarifa===0?'CONFIRMADA':'PENDIENTE_PAGO', creado: nowISO() };
+  DB.reservas.unshift(reserva);
+  if(area.tarifa>0){
+    DB.cxc.unshift({ id: uid('CXC'), propietario_id:p.id, concepto:`Reserva ${area.nombre} ${fecha}`, monto:area.tarifa, emitido:today(), vence:fecha, saldo:area.tarifa, estado:'PENDIENTE' });
+    p.saldo += area.tarifa;
+  }
+  audit('INSERT','reservas',`${area.nombre} ${fecha} ${hi}-${hf} (Et.${p.etapa} S.${p.solar})`);
+  saveDB();
+  closeModal();
+  toast('✅ Reserva creada');
+  renderPhone('misreservas');
+}
+
+function screen_misreservas(){
+  const p = activeProp();
+  const mias = DB.reservas.filter(r=>r.propietario_id===p.id);
+  return `
+    <div class="px-5 pt-12 pb-3 brand-grad text-white">
+      <div class="text-xs text-white/70">Mis reservas</div>
+      <div class="text-xl font-bold">${mias.length} reserva(s)</div>
+    </div>
+    <div class="px-5 mt-4 space-y-3">
+      ${mias.length===0?'<div class="text-center text-slate-500 py-10">Aún no tienes reservas</div>':mias.map(r=>{
+        const past = r.fecha<today();
+        const colorBg = r.estado==='CONFIRMADA'?'border-emerald-200':r.estado==='PENDIENTE_PAGO'?'border-amber-200':'border-slate-200';
+        const mes = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'][parseInt(r.fecha.slice(5,7))-1];
+        return `<div class="bg-white rounded-xl p-4 border ${colorBg} flex items-center gap-3 ${past?'opacity-60':''}">
+          <div class="w-12 h-14 rounded-lg ${past?'bg-slate-400':'bg-emerald-700'} text-white grid place-items-center font-bold">${r.fecha.slice(8,10)}<br><span class="text-[10px] font-normal">${mes}</span></div>
+          <div class="flex-1">
+            <div class="font-semibold text-sm">${r.area}</div>
+            <div class="text-xs text-slate-500">${r.hora_inicio} a ${r.hora_fin} · ${r.descripcion||''}</div>
+            <div class="mt-1 inline-flex text-[10px] ${r.estado==='CONFIRMADA'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'} px-2 py-0.5 rounded-full font-semibold">${r.estado.replace('_',' ')}</div>
+          </div>
+          ${!past && r.estado!=='CANCELADA' ? `<button onclick="cancelarReserva('${r.id}')" class="text-rose-600 text-xs font-semibold">Cancelar</button>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+function cancelarReserva(id){
+  if(!confirm('¿Cancelar la reserva?')) return;
+  const r = DB.reservas.find(x=>x.id===id);
+  if(!r) return;
+  r.estado='CANCELADA';
+  audit('UPDATE','reservas','Cancelada '+id);
+  saveDB();
+  renderPhone('misreservas');
+  toast('Reserva cancelada');
+}
+
+function screen_avisos(){
+  return `
+    <div class="px-5 pt-12 pb-3 brand-grad text-white">
+      <div class="text-xs text-white/70">Anuncios</div>
+      <div class="text-xl font-bold">Comunidad</div>
+    </div>
+    <div class="px-5 mt-4 space-y-3">
+      ${DB.anuncios.length===0?'<div class="text-center text-slate-500 py-10">Sin anuncios</div>':DB.anuncios.map(a=>{
+        const cat = a.categoria||'General';
+        const bg = cat==='Importante'?'bg-amber-50 border-amber-200':'bg-white border-slate-200';
+        return `<div class="${bg} border rounded-xl p-4">
+          <div class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">${cat==='Importante'?'⚠️':'📣'} ${cat}</div>
+          <div class="font-bold mt-1">${a.titulo}</div>
+          <p class="text-xs text-slate-700 mt-1">${a.cuerpo}</p>
+          <div class="text-[10px] text-slate-400 mt-2">${fmtDate(a.fecha)}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+const screenInfo = {
+  home:    ['🏠 Dashboard','Vista principal con saldo, accesos rápidos a QR, visita y reservas. Avisos recientes.'],
+  cuenta:  ['💳 Estado de cuenta','Resumen de cargos y pagos del propietario activo. Botón directo para pagar.'],
+  pagar:   ['💵 Pagar — funcional','Registrarás un pago real que reduce el saldo y aparece en el panel admin.'],
+  qr:      ['🔳 Mi QR — funcional','Genera un QR real con datos del residente (rotativo cada 5 min).'],
+  visita:  ['👤 Autorizar visita — funcional','Crea un QR real con datos. Lo verás en garita y podrás validarlo.'],
+  reservas:['🏊 Reservar — funcional','Reserva real: bloquea horario, genera cargo si tiene tarifa.'],
+  misreservas:['📅 Mis reservas','Listado en vivo. Puedes cancelar las pendientes.'],
+  avisos:  ['📣 Anuncios','Lo que la administración haya enviado desde Comunicaciones.'],
+};
+
+const screenFns = { home:screen_home, cuenta:screen_cuenta, pagar:screen_pagar, qr:screen_qr, visita:screen_visita, reservas:screen_reservas, misreservas:screen_misreservas, avisos:screen_avisos };
+
+function renderPhone(name){
+  const el = document.getElementById('phone-content');
+  const fn = screenFns[name] || screen_home;
+  el.innerHTML = fn();
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.toggle('active', t.dataset.screen===name));
+  const info = screenInfo[name];
+  if(info){
+    document.getElementById('screen-info').innerHTML = `<div class="text-xs uppercase tracking-widest text-emerald-700 font-bold">Pantalla actual</div><h3 class="text-2xl font-bold mt-1">${info[0]}</h3><p class="text-slate-600 mt-2">${info[1]}</p>`;
+  }
+}
+document.querySelectorAll('.nav-tab').forEach(t=>t.addEventListener('click',()=>renderPhone(t.dataset.screen)));
+document.addEventListener('click',e=>{ if(e.target.closest('.screen-pick')) renderPhone(e.target.closest('.screen-pick').dataset.screen); });
+
+/* =============================================================
+   ADMIN PANEL — FUNCTIONAL
+   ============================================================= */
+
+function adm_dash(){
+  const totalRecaudado = DB.pagos.reduce((a,p)=>a+p.monto,0);
+  const cartera = DB.propietarios.reduce((a,p)=>a+(p.saldo||0),0);
+  const accesosHoy = DB.accesos.filter(a=>a.fecha.slice(0,10)===today()).length;
+  const reservasAct = DB.reservas.filter(r=>r.fecha>=today() && r.estado!=='CANCELADA').length;
+  return `
+    <div class="flex justify-between items-center mb-5">
+      <h2 class="text-xl font-bold">Dashboard general</h2>
+      <div class="text-xs text-slate-500">${fmtDate(nowISO())}</div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Recaudación</div><div class="num">${fmt(totalRecaudado)}</div><div class="text-xs text-slate-500">${DB.pagos.length} pagos</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Cartera pendiente</div><div class="num">${fmt(cartera)}</div><div class="text-xs text-slate-500">${DB.propietarios.filter(p=>p.saldo>0).length} con saldo</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Accesos hoy</div><div class="num">${accesosHoy}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Reservas activas</div><div class="num">${reservasAct}</div></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-3">Pagos por método</h3><canvas id="ch1" height="180"></canvas></div>
+      <div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-3">Saldo por etapa</h3><canvas id="ch2" height="180"></canvas></div>
+      <div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-3">Últimos accesos</h3>
+        <div class="space-y-2 text-sm max-h-48 overflow-auto">
+          ${DB.accesos.length===0?'<div class="text-xs text-slate-500">Aún no hay accesos. Valida un QR en garita.</div>':DB.accesos.slice(0,8).map(a=>`<div class="flex justify-between"><span>${a.direccion==='ENTRADA'?'⬇️':'⬆️'} ${a.persona_nombre}</span><span class="text-xs text-slate-500">${fmtDate(a.fecha)}</span></div>`).join('')}
+        </div>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-3">Top eventos del día</h3>
+        <ul class="text-sm space-y-2">
+          <li class="flex justify-between"><span>👤 Visitas creadas</span><span class="font-bold">${DB.visitas.length}</span></li>
+          <li class="flex justify-between"><span>🚧 QR validados</span><span class="font-bold">${DB.accesos.filter(a=>a.estado==='AUTORIZADO').length}</span></li>
+          <li class="flex justify-between"><span>🚫 QR rechazados</span><span class="font-bold text-rose-700">${DB.accesos.filter(a=>a.estado==='RECHAZADO').length}</span></li>
+          <li class="flex justify-between"><span>🏊 Reservas confirmadas</span><span class="font-bold">${DB.reservas.filter(r=>r.estado==='CONFIRMADA').length}</span></li>
+          <li class="flex justify-between"><span>💵 Pagos procesados</span><span class="font-bold">${DB.pagos.length}</span></li>
+          <li class="flex justify-between"><span>📣 Anuncios enviados</span><span class="font-bold">${DB.anuncios.length}</span></li>
+        </ul>
+      </div>
+    </div>`;
+}
+
+function adm_propietarios(){
+  return `
+    <div class="flex justify-between items-center mb-4">
+      <div><h2 class="text-xl font-bold">Propietarios y solares</h2><p class="text-xs text-slate-500">${DB.propietarios.length} registrados · estructura: Etapa + Solar</p></div>
+      <div class="flex gap-2">
+        <input id="prop-search" class="input w-64" placeholder="Buscar nombre, cédula, etapa..." oninput="renderAdmin('propietarios')"/>
+        <button onclick="modalNuevoProp()" class="btn-primary">+ Nuevo propietario</button>
+      </div>
+    </div>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Etapa</th><th>Solar</th><th>Propietario</th><th>Cédula</th><th>Teléfono</th><th>Cuota</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      ${DB.propietarios.map(p=>{
+        const search = (document.getElementById('prop-search')?.value||'').toLowerCase();
+        if(search && !`${p.nombre} ${p.cedula} etapa ${p.etapa} solar ${p.solar}`.toLowerCase().includes(search)) return '';
+        const est = p.saldo===0?['bg-emerald-100 text-emerald-800','Al día']:p.saldo>p.cuota?['bg-rose-100 text-rose-800','Vencido']:['bg-amber-100 text-amber-800','Mes vigente'];
+        return `<tr><td>${p.etapa}</td><td><b>${p.solar}</b></td><td>${p.nombre}</td><td>${p.cedula}</td><td>${p.telefono}</td><td>${fmt(p.cuota)}</td><td>${fmt(p.saldo)}</td><td><span class="badge ${est[0]}">${est[1]}</span></td><td><button onclick="modalEditProp('${p.id}')" class="text-emerald-700 text-xs font-semibold">Editar</button> · <button onclick="eliminarProp('${p.id}')" class="text-rose-600 text-xs font-semibold">×</button></td></tr>`;
+      }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function modalNuevoProp(){
+  openModal(`
+    <h3 class="text-xl font-bold mb-1">Nuevo propietario</h3>
+    <p class="text-xs text-slate-500 mb-4">Registra al dueño con su ubicación (Etapa + Solar)</p>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="col-span-2"><label class="text-xs text-slate-500">Nombre completo *</label><input id="np-nom" class="input mt-1" placeholder="Ej: Juan Pérez Rodríguez"/></div>
+      <div><label class="text-xs text-slate-500">Cédula *</label><input id="np-ced" class="input mt-1" placeholder="402-1234567-8"/></div>
+      <div><label class="text-xs text-slate-500">Teléfono</label><input id="np-tel" class="input mt-1" placeholder="809-555-0000"/></div>
+      <div class="col-span-2"><label class="text-xs text-slate-500">Correo electrónico</label><input id="np-mail" type="email" class="input mt-1" placeholder="correo@ejemplo.com"/></div>
+      <div><label class="text-xs text-slate-500">Etapa *</label><input id="np-etapa" type="number" min="1" max="20" class="input mt-1" value="1"/></div>
+      <div><label class="text-xs text-slate-500">Solar # *</label><input id="np-solar" type="number" min="1" max="999" class="input mt-1" placeholder="Ej: 114"/></div>
+      <div class="col-span-2"><label class="text-xs text-slate-500">Cuota mensual mantenimiento</label><input id="np-cuota" type="number" min="0" step="100" class="input mt-1" value="4500"/></div>
+    </div>
+    <div class="flex gap-2 justify-end mt-5">
+      <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" onclick="crearProp()">Guardar propietario</button>
+    </div>
+  `);
+}
+function crearProp(){
+  const nom = document.getElementById('np-nom').value.trim();
+  const ced = document.getElementById('np-ced').value.trim();
+  const tel = document.getElementById('np-tel').value.trim();
+  const mail = document.getElementById('np-mail').value.trim();
+  const etapa = parseInt(document.getElementById('np-etapa').value);
+  const solar = parseInt(document.getElementById('np-solar').value);
+  const cuota = parseFloat(document.getElementById('np-cuota').value);
+  if(!nom || !ced) return toast('Nombre y cédula son obligatorios','error');
+  if(!etapa || !solar) return toast('Etapa y Solar son obligatorios','error');
+  if(DB.propietarios.find(p=>p.cedula===ced)) return toast('Ya existe un propietario con esa cédula','error');
+  if(DB.propietarios.find(p=>p.etapa===etapa && p.solar===solar)) return toast(`Ya hay propietario en Etapa ${etapa} Solar ${solar}`,'error');
+
+  const p = { id: uid('PROP'), nombre:nom, cedula:ced, telefono:tel, email:mail, etapa, solar, cuota, saldo:cuota, creado: nowISO() };
+  DB.propietarios.push(p);
+  // factura inicial
+  DB.cxc.unshift({ id: uid('CXC'), propietario_id:p.id, concepto:'Mantenimiento — alta', monto:cuota, emitido:today(), vence:today(), saldo:cuota, estado:'PENDIENTE' });
+  audit('INSERT','propietarios',`Nuevo: ${nom} (Et.${etapa} S.${solar})`);
+  saveDB();
+  closeModal();
+  toast(`✅ Propietario creado · Etapa ${etapa} Solar ${solar}`);
+  renderAdmin('propietarios');
+}
+function modalEditProp(id){
+  const p = DB.propietarios.find(x=>x.id===id);
+  openModal(`
+    <h3 class="text-xl font-bold mb-1">Editar propietario</h3>
+    <p class="text-xs text-slate-500 mb-4">Etapa ${p.etapa} · Solar ${p.solar}</p>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="col-span-2"><label class="text-xs text-slate-500">Nombre</label><input id="ep-nom" class="input mt-1" value="${p.nombre}"/></div>
+      <div><label class="text-xs text-slate-500">Teléfono</label><input id="ep-tel" class="input mt-1" value="${p.telefono||''}"/></div>
+      <div><label class="text-xs text-slate-500">Correo</label><input id="ep-mail" class="input mt-1" value="${p.email||''}"/></div>
+      <div><label class="text-xs text-slate-500">Etapa</label><input id="ep-etapa" type="number" class="input mt-1" value="${p.etapa}"/></div>
+      <div><label class="text-xs text-slate-500">Solar #</label><input id="ep-solar" type="number" class="input mt-1" value="${p.solar}"/></div>
+      <div class="col-span-2"><label class="text-xs text-slate-500">Cuota mensual</label><input id="ep-cuota" type="number" class="input mt-1" value="${p.cuota}"/></div>
+    </div>
+    <div class="flex gap-2 justify-end mt-5">
+      <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" onclick="guardarEditProp('${id}')">Guardar cambios</button>
+    </div>
+  `);
+}
+function guardarEditProp(id){
+  const p = DB.propietarios.find(x=>x.id===id);
+  p.nombre = document.getElementById('ep-nom').value;
+  p.telefono = document.getElementById('ep-tel').value;
+  p.email = document.getElementById('ep-mail').value;
+  p.etapa = parseInt(document.getElementById('ep-etapa').value);
+  p.solar = parseInt(document.getElementById('ep-solar').value);
+  p.cuota = parseFloat(document.getElementById('ep-cuota').value);
+  audit('UPDATE','propietarios',`${p.nombre} (Et.${p.etapa} S.${p.solar})`);
+  saveDB(); closeModal(); toast('Cambios guardados'); renderAdmin('propietarios');
+}
+function eliminarProp(id){
+  if(!confirm('¿Eliminar este propietario y sus datos asociados?')) return;
+  const p = DB.propietarios.find(x=>x.id===id);
+  DB.propietarios = DB.propietarios.filter(x=>x.id!==id);
+  DB.cxc = DB.cxc.filter(c=>c.propietario_id!==id);
+  DB.pagos = DB.pagos.filter(g=>g.propietario_id!==id);
+  DB.visitas = DB.visitas.filter(v=>v.propietario_id!==id);
+  DB.reservas = DB.reservas.filter(r=>r.propietario_id!==id);
+  if(DB.activeProp===id) DB.activeProp = DB.propietarios[0]?.id;
+  audit('DELETE','propietarios',`${p?.nombre} eliminado`);
+  saveDB(); toast('Eliminado','warn'); renderAdmin('propietarios');
+}
+
+function adm_cxc(){
+  const filas = [];
+  DB.cxc.filter(c=>c.saldo>0).forEach(c=>{
+    const p = DB.propietarios.find(x=>x.id===c.propietario_id);
+    if(!p) return;
+    const dias = Math.floor((Date.now()-new Date(c.vence).getTime())/86400000);
+    filas.push({...c, p, dias});
+  });
+  const cartera = filas.reduce((a,c)=>a+c.saldo,0);
+  const venc = filas.filter(c=>c.dias>0).reduce((a,c)=>a+c.saldo,0);
+  const venc60 = filas.filter(c=>c.dias>60).reduce((a,c)=>a+c.saldo,0);
+  return `
+    <h2 class="text-xl font-bold mb-4">Cuentas por cobrar</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Cartera total</div><div class="num">${fmt(cartera)}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Vencido</div><div class="num">${fmt(venc)}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">+60 días</div><div class="num">${fmt(venc60)}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Documentos</div><div class="num">${filas.length}</div></div>
+    </div>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Etapa</th><th>Solar</th><th>Propietario</th><th>Concepto</th><th>Emitido</th><th>Días</th><th>Monto</th><th>Estado</th></tr></thead>
+      <tbody>
+      ${filas.length===0?'<tr><td colspan="8" class="text-center text-slate-500 py-6">No hay cuentas por cobrar</td></tr>':filas.map(c=>`<tr><td>${c.p.etapa}</td><td><b>${c.p.solar}</b></td><td>${c.p.nombre}</td><td>${c.concepto}</td><td>${c.emitido}</td><td class="${c.dias>0?'text-rose-700 font-bold':''}">${c.dias>0?c.dias:'—'}</td><td>${fmt(c.saldo)}</td><td><span class="badge ${c.dias>0?'bg-rose-100 text-rose-800':'bg-amber-100 text-amber-800'}">${c.dias>0?'Vencida':'Por vencer'}</span></td></tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function adm_pagos(){
+  const opts = DB.propietarios.map(p=>`<option value="${p.id}">Et.${p.etapa} S.${p.solar} — ${p.nombre} (saldo ${fmt(p.saldo)})</option>`).join('');
+  return `
+    <h2 class="text-xl font-bold mb-4">Registrar pago</h2>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+        <h3 class="font-bold mb-3">Nuevo pago</h3>
+        <label class="text-xs text-slate-500">Propietario</label>
+        <select id="pago-prop" class="input mt-1 mb-3" onchange="updatePagoMonto()">${opts}</select>
+        <label class="text-xs text-slate-500">Método de pago</label>
+        <div class="grid grid-cols-3 gap-2 mt-1 mb-3" id="pago-met">
+          <button onclick="setMetPago(this,'EFECTIVO')" data-met="EFECTIVO" class="border-2 border-emerald-700 bg-emerald-50 rounded-lg py-2 text-sm font-semibold">💵 Efectivo</button>
+          <button onclick="setMetPago(this,'TRANSFER')" data-met="TRANSFER" class="bg-white border border-slate-300 rounded-lg py-2 text-sm">🏦 Transfer.</button>
+          <button onclick="setMetPago(this,'TARJETA')"  data-met="TARJETA"  class="bg-white border border-slate-300 rounded-lg py-2 text-sm">💳 Tarjeta</button>
+        </div>
+        <label class="text-xs text-slate-500">Monto recibido</label>
+        <input id="pago-monto" type="number" step="100" class="input mt-1 mb-3"/>
+        <label class="text-xs text-slate-500">Referencia / # voucher</label>
+        <input id="pago-ref" class="input mt-1 mb-4" placeholder="Auto si efectivo"/>
+        <button onclick="registrarPagoAdmin()" class="btn-primary w-full">Registrar y emitir recibo</button>
+      </div>
+      <div>
+        <h3 class="font-bold mb-3">Pagos recientes</h3>
+        <table class="table-zebra w-full">
+          <thead><tr><th>Fecha</th><th>Et.S.</th><th>Propietario</th><th>Método</th><th>Monto</th><th>#Recibo</th></tr></thead>
+          <tbody>
+          ${DB.pagos.length===0?'<tr><td colspan="6" class="text-center text-slate-500 py-6">Sin pagos</td></tr>':DB.pagos.slice(0,15).map(g=>{const p=DB.propietarios.find(x=>x.id===g.propietario_id); return `<tr><td>${fmtDate(g.fecha)}</td><td>${p?p.etapa+'/'+p.solar:'—'}</td><td>${p?.nombre||'—'}</td><td>${g.metodo}</td><td>${fmt(g.monto)}</td><td>${g.recibo}</td></tr>`;}).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+let __pagoMet = 'EFECTIVO';
+function setMetPago(btn, m){
+  __pagoMet = m;
+  document.querySelectorAll('#pago-met button').forEach(b=>{
+    if(b.dataset.met===m){ b.className='border-2 border-emerald-700 bg-emerald-50 rounded-lg py-2 text-sm font-semibold'; }
+    else b.className='bg-white border border-slate-300 rounded-lg py-2 text-sm';
+  });
+}
+function updatePagoMonto(){
+  const id = document.getElementById('pago-prop').value;
+  const p = DB.propietarios.find(x=>x.id===id);
+  if(p) document.getElementById('pago-monto').value = p.saldo;
+}
+function registrarPagoAdmin(){
+  const id = document.getElementById('pago-prop').value;
+  const monto = parseFloat(document.getElementById('pago-monto').value);
+  const ref = document.getElementById('pago-ref').value;
+  if(!monto || monto<=0) return toast('Monto inválido','error');
+  registrarPago(id, monto, __pagoMet, ref);
+  toast('✅ Pago registrado · Recibo emitido');
+  renderAdmin('pagos');
+}
+function registrarPago(propId, monto, metodo, referencia){
+  const p = DB.propietarios.find(x=>x.id===propId);
+  if(!p) return;
+  const recibo = 'REC-'+ String(DB.pagos.length+1).padStart(5,'0');
+  const pago = { id: uid('PAY'), propietario_id:propId, monto, metodo, referencia: referencia||recibo, recibo, fecha: nowISO(), estado:'APROBADO' };
+  DB.pagos.unshift(pago);
+  // aplicar a CxC más antiguas primero
+  let restante = monto;
+  DB.cxc.filter(c=>c.propietario_id===propId && c.saldo>0).sort((a,b)=>a.emitido.localeCompare(b.emitido)).forEach(c=>{
+    if(restante<=0) return;
+    const apl = Math.min(c.saldo, restante);
+    c.saldo -= apl; restante -= apl;
+    if(c.saldo===0) c.estado='PAGADA';
+  });
+  p.saldo = Math.max(0, p.saldo - monto);
+  audit('INSERT','pagos',`${recibo} ${fmt(monto)} ${metodo} (Et.${p.etapa} S.${p.solar})`);
+  saveDB();
+}
+updatePagoMonto && setTimeout(updatePagoMonto,100);
+
+function adm_acceso(){
+  const dentro = DB.accesos.filter(a=>a.estado==='AUTORIZADO').reduce((acc,a)=>{ acc[a.persona_nombre+a.tipo]=(a.direccion==='ENTRADA'?(acc[a.persona_nombre+a.tipo]||0)+1:(acc[a.persona_nombre+a.tipo]||0)-1); return acc;},{});
+  const adentro = Object.values(dentro).filter(v=>v>0).length;
+  return `
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold">Control de acceso — Bitácora</h2>
+      <div class="inline-flex items-center gap-2 text-emerald-700 text-sm"><span class="pulse-dot"></span>${DB.accesos.length} eventos hoy</div>
+    </div>
+    <div class="grid md:grid-cols-3 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Personas dentro</div><div class="num">${adentro}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">QR validados</div><div class="num">${DB.accesos.filter(a=>a.estado==='AUTORIZADO').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Rechazados</div><div class="num">${DB.accesos.filter(a=>a.estado==='RECHAZADO').length}</div></div>
+    </div>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Hora</th><th>Dirección</th><th>Tipo</th><th>Persona</th><th>Etapa-Solar</th><th>Vehículo</th><th>Estado</th></tr></thead>
+      <tbody>
+      ${DB.accesos.length===0?'<tr><td colspan="7" class="text-center text-slate-500 py-6">Sin accesos. Valida un QR en garita para registrarlos.</td></tr>':DB.accesos.slice(0,30).map(a=>`<tr><td>${fmtDate(a.fecha)}</td><td>${a.direccion==='ENTRADA'?'⬇️ Entrada':'⬆️ Salida'}</td><td>${a.tipo}</td><td>${a.persona_nombre}</td><td>${a.etapa_solar||'—'}</td><td>${a.vehiculo_placa||'—'}</td><td><span class="badge ${a.estado==='AUTORIZADO'?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${a.estado}</span></td></tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function adm_garita(){
+  return `
+    <h2 class="text-xl font-bold mb-4">Garita — Validación QR</h2>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div>
+        <div class="bg-slate-900 text-white rounded-2xl p-6 text-center">
+          <div class="text-xs uppercase tracking-widest text-white/60">Cámara escáner</div>
+          <div class="my-4 mx-auto w-56 h-56 border-4 border-emerald-400 rounded-2xl grid place-items-center bg-slate-800 text-emerald-300 text-5xl">📷</div>
+          <div class="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-sm"><span class="pulse-dot"></span>Listo para escanear</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 mt-4">
+          <h3 class="font-bold mb-2">Validación manual</h3>
+          <p class="text-xs text-slate-500 mb-2">Pega el contenido del QR o ingresa el ID de visita:</p>
+          <textarea id="qr-input" rows="3" class="input font-mono text-xs" placeholder="JSON del QR o ID (ej: VIS-XXXXXX)"></textarea>
+          <div class="flex gap-2 mt-2">
+            <button onclick="validarQR('ENTRADA')" class="btn-primary">⬇️ Permitir entrada</button>
+            <button onclick="validarQR('SALIDA')" class="btn-secondary">⬆️ Registrar salida</button>
+          </div>
+          <div class="mt-3 text-xs text-slate-500">
+            <b>QRs activos</b>:
+            ${DB.visitas.filter(v=>v.estado==='ACTIVO').slice(0,3).map(v=>`<button onclick="document.getElementById('qr-input').value='${v.id}'" class="text-emerald-700 underline mr-2">${v.id}</button>`).join('')}
+            ${DB.visitas.filter(v=>v.estado==='ACTIVO').length===0?'<i>Genera uno desde la app móvil</i>':''}
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 class="font-bold mb-2">Resultado</h3>
+        <div id="garita-result" class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500">Esperando escaneo…</div>
+        <h3 class="font-bold mt-5 mb-2">Últimos escaneos</h3>
+        <ul class="bg-white border border-slate-200 rounded-xl divide-y text-sm">
+          ${DB.accesos.slice(0,6).map(a=>`<li class="p-3 flex justify-between"><span>${a.estado==='AUTORIZADO'?'✅':'❌'} ${fmtDate(a.fecha).slice(11)} ${a.persona_nombre} ${a.etapa_solar?'('+a.etapa_solar+')':''}</span><span class="text-${a.estado==='AUTORIZADO'?'emerald':'rose'}-700">${a.estado.slice(0,4)}.</span></li>`).join('') || '<li class="p-3 text-slate-500">Sin escaneos</li>'}
+        </ul>
+      </div>
+    </div>`;
+}
+
+function validarQR(direccion){
+  const input = document.getElementById('qr-input').value.trim();
+  if(!input) return toast('Pega el contenido del QR','error');
+  const result = document.getElementById('garita-result');
+
+  let info=null, visita=null, propietario=null;
+
+  // intentar JSON (payload de visita o residente)
+  try {
+    const data = JSON.parse(input);
+    if(data.tipo==='RESIDENTE'){
+      const exp = data.exp;
+      if(exp && Date.now()>exp){ return rechazo(result,'QR de residente vencido (rotativo)','—'); }
+      const p = DB.propietarios.find(x=>x.id===data.prop_id);
+      if(!p) return rechazo(result,'Residente no encontrado','—');
+      info = {tipo:'RESIDENTE', nombre:p.nombre, doc:p.cedula, etapa:p.etapa, solar:p.solar};
+    } else if(data.id && data.id.startsWith('VIS')){
+      visita = DB.visitas.find(v=>v.id===data.id);
+    }
+  } catch(_){
+    // tal vez es un ID directo
+    if(input.startsWith('VIS')) visita = DB.visitas.find(v=>v.id===input);
+  }
+
+  if(visita){
+    if(visita.estado!=='ACTIVO' && direccion==='ENTRADA') return rechazo(result,'QR ya usado o revocado',visita.id);
+    const ahora = Date.now();
+    if(direccion==='ENTRADA' && (ahora<new Date(visita.valido_desde).getTime() || ahora>new Date(visita.valido_hasta).getTime())){
+      return rechazo(result,'QR fuera del horario permitido',visita.id);
+    }
+    propietario = DB.propietarios.find(p=>p.id===visita.propietario_id);
+    info = {tipo:visita.tipo, nombre:visita.portador_nombre, doc:visita.portador_doc, etapa:propietario?.etapa, solar:propietario?.solar, vehiculo:visita.vehiculo_placa, vence:visita.valido_hasta};
+    if(direccion==='ENTRADA'){
+      visita.usos_actuales = (visita.usos_actuales||0)+1;
+      if(visita.usos_actuales>=visita.usos_max) visita.estado='USADO';
+    }
+  }
+
+  if(!info) return rechazo(result,'QR inválido o no reconocido', input.slice(0,30));
+
+  // registrar acceso
+  const acc = {
+    id: uid('ACC'), fecha: nowISO(), direccion, tipo: info.tipo,
+    persona_nombre: info.nombre, vehiculo_placa: info.vehiculo||'',
+    etapa_solar: info.etapa?`Et.${info.etapa} S.${info.solar}`:'',
+    estado:'AUTORIZADO'
+  };
+  DB.accesos.unshift(acc);
+  audit(direccion==='ENTRADA'?'ACCESO_IN':'ACCESO_OUT','accesos',`${info.nombre} ${acc.etapa_solar}`);
+  saveDB();
+
+  result.className = 'bg-emerald-50 border border-emerald-300 rounded-xl p-6';
+  result.innerHTML = `
+    <div class="text-emerald-800 font-bold text-2xl">✅ ${direccion==='ENTRADA'?'ACCESO AUTORIZADO':'SALIDA REGISTRADA'}</div>
+    <div class="text-sm mt-3 grid grid-cols-2 gap-2 text-left">
+      <div><span class="text-slate-500">Tipo:</span> ${info.tipo}</div>
+      <div><span class="text-slate-500">Persona:</span> ${info.nombre}</div>
+      <div><span class="text-slate-500">Documento:</span> ${info.doc}</div>
+      ${info.etapa?`<div><span class="text-slate-500">Ubicación:</span> Etapa ${info.etapa} · Solar ${info.solar}</div>`:''}
+      ${info.vehiculo?`<div><span class="text-slate-500">Vehículo:</span> ${info.vehiculo}</div>`:''}
+      ${info.vence?`<div><span class="text-slate-500">Vence:</span> ${fmtDate(info.vence)}</div>`:''}
+    </div>`;
+  toast('✅ Acceso registrado');
+  setTimeout(()=>renderAdmin('garita'), 800);
+}
+function rechazo(result, motivo, ref){
+  const acc = { id: uid('ACC'), fecha: nowISO(), direccion:'ENTRADA', tipo:'?', persona_nombre:'QR rechazado', etapa_solar:'', estado:'RECHAZADO', motivo };
+  DB.accesos.unshift(acc);
+  audit('ACCESO_REJ','accesos',motivo);
+  saveDB();
+  result.className = 'bg-rose-50 border border-rose-300 rounded-xl p-6 text-center';
+  result.innerHTML = `<div class="text-rose-800 font-bold text-2xl">❌ ACCESO RECHAZADO</div><div class="mt-2 font-semibold">${motivo}</div><div class="text-xs text-slate-500 mt-1">${ref}</div>`;
+  toast(motivo,'error');
+  setTimeout(()=>renderAdmin('garita'), 800);
+}
+
+function adm_trabajadores(){
+  return `
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold">Trabajadores y proveedores</h2>
+      <button onclick="modalNuevoTrab()" class="btn-primary">+ Registrar</button>
+    </div>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Nombre</th><th>Tipo</th><th>Cédula</th><th>Cargo</th><th>Turno</th><th>Empresa</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      ${DB.trabajadores.map(t=>`<tr><td>${t.nombre}</td><td>${t.tipo}</td><td>${t.cedula}</td><td>${t.cargo}</td><td>${t.turno}</td><td>${t.empresa}</td><td><span class="badge ${t.activo?'bg-emerald-100 text-emerald-800':'bg-slate-200'}">${t.activo?'Activo':'Inactivo'}</span></td><td><button onclick="toggleTrab('${t.id}')" class="text-xs text-emerald-700 font-semibold">${t.activo?'Desactivar':'Activar'}</button></td></tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+function modalNuevoTrab(){
+  openModal(`
+    <h3 class="text-xl font-bold mb-3">Nuevo trabajador</h3>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="col-span-2"><label class="text-xs text-slate-500">Nombre</label><input id="nt-nom" class="input mt-1"/></div>
+      <div><label class="text-xs text-slate-500">Cédula</label><input id="nt-ced" class="input mt-1"/></div>
+      <div><label class="text-xs text-slate-500">Tipo</label><select id="nt-tipo" class="input mt-1"><option>Empleado</option><option>Contratista</option><option>Seguridad</option></select></div>
+      <div><label class="text-xs text-slate-500">Cargo</label><input id="nt-cargo" class="input mt-1"/></div>
+      <div><label class="text-xs text-slate-500">Empresa</label><input id="nt-emp" class="input mt-1" value="Interno"/></div>
+      <div class="col-span-2"><label class="text-xs text-slate-500">Turno</label><input id="nt-tur" class="input mt-1" value="L-V 8-17h"/></div>
+    </div>
+    <div class="flex gap-2 justify-end mt-5"><button class="btn-secondary" onclick="closeModal()">Cancelar</button><button class="btn-primary" onclick="crearTrab()">Guardar</button></div>
+  `);
+}
+function crearTrab(){
+  const t = { id: uid('TR'), nombre:document.getElementById('nt-nom').value, cedula:document.getElementById('nt-ced').value, tipo:document.getElementById('nt-tipo').value, cargo:document.getElementById('nt-cargo').value, empresa:document.getElementById('nt-emp').value, turno:document.getElementById('nt-tur').value, activo:true };
+  if(!t.nombre || !t.cedula) return toast('Faltan datos','error');
+  DB.trabajadores.unshift(t); audit('INSERT','trabajadores',t.nombre); saveDB(); closeModal(); toast('✅ Trabajador registrado'); renderAdmin('trabajadores');
+}
+function toggleTrab(id){
+  const t = DB.trabajadores.find(x=>x.id===id); t.activo=!t.activo; audit('UPDATE','trabajadores',t.nombre+(t.activo?' activado':' desactivado')); saveDB(); renderAdmin('trabajadores');
+}
+
+function adm_reservas(){
+  return `
+    <h2 class="text-xl font-bold mb-4">Reservas (todas)</h2>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Área</th><th>Et.S.</th><th>Propietario</th><th>Tarifa</th><th>Estado</th></tr></thead>
+      <tbody>
+      ${DB.reservas.length===0?'<tr><td colspan="7" class="text-center text-slate-500 py-6">Sin reservas</td></tr>':DB.reservas.map(r=>{const p=DB.propietarios.find(x=>x.id===r.propietario_id); return `<tr><td>${r.fecha}</td><td>${r.hora_inicio}-${r.hora_fin}</td><td>${r.area}</td><td>${p?p.etapa+'/'+p.solar:'—'}</td><td>${p?.nombre||'—'}</td><td>${r.monto?fmt(r.monto):'gratis'}</td><td><span class="badge ${r.estado==='CONFIRMADA'?'bg-emerald-100 text-emerald-800':r.estado==='CANCELADA'?'bg-rose-100 text-rose-800':'bg-amber-100 text-amber-800'}">${r.estado}</span></td></tr>`;}).join('')}
+      </tbody>
+    </table>`;
+}
+
+function adm_comunic(){
+  return `
+    <h2 class="text-xl font-bold mb-4">Comunicaciones masivas</h2>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+        <h3 class="font-bold mb-3">Nuevo anuncio</h3>
+        <label class="text-xs text-slate-500">Categoría</label>
+        <select id="an-cat" class="input mt-1 mb-3"><option>General</option><option>Importante</option><option>Servicios</option><option>Evento</option></select>
+        <label class="text-xs text-slate-500">Destinatarios</label>
+        <select id="an-seg" class="input mt-1 mb-3"><option value="todos">Todos los propietarios</option><option value="etapa1">Solo Etapa 1</option><option value="etapa2">Solo Etapa 2</option><option value="morosos">Solo morosos</option></select>
+        <label class="text-xs text-slate-500">Título</label>
+        <input id="an-tit" class="input mt-1 mb-3" placeholder="Asunto"/>
+        <label class="text-xs text-slate-500">Mensaje</label>
+        <textarea id="an-cuerpo" class="input mt-1 mb-3" rows="4" placeholder="Cuerpo del anuncio"></textarea>
+        <label class="text-xs text-slate-500">Canales</label>
+        <div class="flex gap-2 mt-1 mb-4">
+          <label class="bg-white border-2 border-emerald-700 rounded-full px-3 py-1 text-sm"><input type="checkbox" checked class="mr-1"/>Push</label>
+          <label class="bg-white border-2 border-emerald-700 rounded-full px-3 py-1 text-sm"><input type="checkbox" checked class="mr-1"/>Correo</label>
+          <label class="bg-white border border-slate-300 rounded-full px-3 py-1 text-sm"><input type="checkbox" class="mr-1"/>SMS</label>
+          <label class="bg-white border border-slate-300 rounded-full px-3 py-1 text-sm"><input type="checkbox" class="mr-1"/>WhatsApp</label>
+        </div>
+        <button onclick="enviarAnuncio()" class="btn-primary w-full">Enviar anuncio</button>
+      </div>
+      <div>
+        <h3 class="font-bold mb-3">Histórico</h3>
+        <table class="table-zebra w-full">
+          <thead><tr><th>Fecha</th><th>Título</th><th>Categoría</th><th>Lectura</th></tr></thead>
+          <tbody>
+          ${DB.anuncios.map(a=>`<tr><td>${fmtDay(a.fecha)}</td><td>${a.titulo}</td><td>${a.categoria}</td><td>${a.lecturas||0}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+function enviarAnuncio(){
+  const titulo = document.getElementById('an-tit').value.trim();
+  const cuerpo = document.getElementById('an-cuerpo').value.trim();
+  const cat = document.getElementById('an-cat').value;
+  if(!titulo || !cuerpo) return toast('Título y mensaje son obligatorios','error');
+  const a = { id: uid('AN'), titulo, cuerpo, categoria:cat, fecha: nowISO(), lecturas:0 };
+  DB.anuncios.unshift(a);
+  audit('EMAIL_BULK','anuncios',titulo);
+  saveDB();
+  toast(`✅ Anuncio enviado a ${DB.propietarios.length} propietarios`);
+  renderAdmin('comunic');
+}
+
+function adm_estados(){
+  const opts = DB.propietarios.map(p=>`<option value="${p.id}" ${p.id===DB.activeProp?'selected':''}>Et.${p.etapa} S.${p.solar} — ${p.nombre}</option>`).join('');
+  setTimeout(()=>renderEstadoCuenta(document.getElementById('ec-prop').value),50);
+  return `
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold">Estados de cuenta</h2>
+      <select id="ec-prop" class="input w-72" onchange="renderEstadoCuenta(this.value)">${opts}</select>
+    </div>
+    <div id="ec-content"></div>`;
+}
+function renderEstadoCuenta(propId){
+  const p = DB.propietarios.find(x=>x.id===propId);
+  if(!p) return;
+  const movs = [
+    ...DB.cxc.filter(c=>c.propietario_id===p.id).map(c=>({fecha:c.emitido, concepto:c.concepto, cargo:c.monto, abono:0})),
+    ...DB.pagos.filter(g=>g.propietario_id===p.id).map(g=>({fecha:g.fecha.slice(0,10), concepto:`Pago ${g.metodo} ${g.referencia||g.recibo}`, cargo:0, abono:g.monto}))
+  ].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  let saldo=0;
+  document.getElementById('ec-content').innerHTML = `
+    <div class="bg-white border border-slate-200 rounded-xl p-5 max-w-3xl mx-auto">
+      <div class="flex justify-between border-b pb-3 mb-3">
+        <div><div class="font-bold text-lg">Lagos de los Reyes</div><div class="text-xs text-slate-500">Guerra, Santo Domingo Este • RNC 1-30-99887-6</div></div>
+        <div class="text-right text-sm"><div class="font-bold">Estado de cuenta</div><div class="text-xs">Generado: ${fmtDate(nowISO())}</div></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-sm mb-4">
+        <div><span class="text-slate-500">Propietario:</span> ${p.nombre}</div>
+        <div><span class="text-slate-500">Ubicación:</span> Etapa ${p.etapa} · Solar ${p.solar}</div>
+        <div><span class="text-slate-500">Cédula:</span> ${p.cedula}</div>
+        <div><span class="text-slate-500">Correo:</span> ${p.email||'—'}</div>
+      </div>
+      <table class="w-full text-sm border-t border-b">
+        <thead><tr class="bg-slate-100"><th class="text-left p-2">Fecha</th><th class="text-left p-2">Concepto</th><th class="text-right p-2">Cargo</th><th class="text-right p-2">Abono</th><th class="text-right p-2">Saldo</th></tr></thead>
+        <tbody>
+        ${movs.map(m=>{ saldo += m.cargo - m.abono; return `<tr><td class="p-2">${m.fecha}</td><td class="p-2">${m.concepto}</td><td class="text-right p-2">${m.cargo?fmt(m.cargo):''}</td><td class="text-right p-2">${m.abono?fmt(m.abono):''}</td><td class="text-right p-2">${fmt(saldo)}</td></tr>`;}).join('')}
+        </tbody>
+      </table>
+      <div class="text-right mt-3 font-bold text-lg">Saldo actual: ${fmt(p.saldo)}</div>
+      <div class="mt-3 flex gap-2 justify-end">
+        <button onclick="window.print()" class="btn-secondary">📄 Imprimir / PDF</button>
+      </div>
+    </div>`;
+}
+
+function adm_auditoria(){
+  return `
+    <h2 class="text-xl font-bold mb-4">Auditoría de eventos</h2>
+    <table class="table-zebra w-full">
+      <thead><tr><th>Hora</th><th>Usuario</th><th>Acción</th><th>Tabla</th><th>Detalle</th></tr></thead>
+      <tbody>
+      ${DB.auditoria.length===0?'<tr><td colspan="5" class="text-center text-slate-500 py-6">Sin eventos. Realiza acciones (crear propietario, validar QR, registrar pago…) y aparecerán aquí.</td></tr>':DB.auditoria.slice(0,50).map(a=>`<tr><td>${fmtDate(a.fecha)}</td><td>${a.usuario}</td><td>${a.accion}</td><td>${a.tabla}</td><td>${a.detalle}</td></tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+const adminPages = { dash:adm_dash, propietarios:adm_propietarios, cxc:adm_cxc, pagos:adm_pagos, acceso:adm_acceso, garita:adm_garita, trabajadores:adm_trabajadores, reservas:adm_reservas, comunic:adm_comunic, estados:adm_estados, auditoria:adm_auditoria };
+function renderAdmin(name){
+  document.querySelectorAll('.admin-nav').forEach(b=>b.classList.toggle('active', b.dataset.admin===name));
+  document.getElementById('admin-content').innerHTML = adminPages[name]();
+  if(name==='dash') renderAdminCharts();
+}
+document.querySelectorAll('.admin-nav').forEach(b=>b.addEventListener('click',()=>renderAdmin(b.dataset.admin)));
+
+let charts=[];
+function destroyCharts(){charts.forEach(c=>c.destroy());charts=[];}
+function renderAdminCharts(){
+  destroyCharts();
+  const metPorTipo = {EFECTIVO:0, TRANSFER:0, TARJETA:0};
+  DB.pagos.forEach(p=>metPorTipo[p.metodo]=(metPorTipo[p.metodo]||0)+p.monto);
+  charts.push(new Chart(document.getElementById('ch1'),{type:'doughnut',data:{labels:['Efectivo','Transferencia','Tarjeta'],datasets:[{data:[metPorTipo.EFECTIVO,metPorTipo.TRANSFER,metPorTipo.TARJETA],backgroundColor:['#d4a93a','#13836a','#0f5d4a']}]}}));
+  const etapas = {};
+  DB.propietarios.forEach(p=>{etapas[p.etapa]=(etapas[p.etapa]||0)+(p.saldo||0);});
+  charts.push(new Chart(document.getElementById('ch2'),{type:'bar',data:{labels:Object.keys(etapas).map(e=>'Etapa '+e),datasets:[{label:'Cartera',data:Object.values(etapas),backgroundColor:'#0f5d4a'}]},options:{plugins:{legend:{display:false}}}}));
+}
+
+/* =============================================================
+   BD SCHEMA
+   ============================================================= */
+const tables = [
+  {dom:'Identidad / Usuarios',name:'usuarios',desc:'Cuentas de acceso (admin, seguridad, contabilidad, propietario)',
+   fields:[['id','BIGSERIAL PK',''],['rol_id','BIGINT FK→roles.id',''],['cedula','VARCHAR(20) UNIQUE',''],['email','VARCHAR(120) UNIQUE',''],['telefono','VARCHAR(20)',''],['nombre','VARCHAR(120)',''],['password_hash','VARCHAR(200)',''],['mfa_secret','VARCHAR(64)',''],['ultimo_login','TIMESTAMPTZ',''],['activo','BOOLEAN DEFAULT true',''],['creado_en','TIMESTAMPTZ DEFAULT now()','']]},
+  {dom:'Identidad / Usuarios',name:'roles',desc:'Catálogo de roles y permisos',
+   fields:[['id','SMALLSERIAL PK',''],['nombre','VARCHAR(40) UNIQUE',''],['permisos','JSONB','{"cxc":true,"acceso":true,...}']]},
+
+  {dom:'Inmuebles',name:'etapas',desc:'Etapas del proyecto (1, 2, 3, …)',
+   fields:[['id','SMALLSERIAL PK',''],['numero','SMALLINT UNIQUE','1, 2, 3'],['nombre','VARCHAR(60)','Etapa 1'],['descripcion','TEXT',''],['fecha_entrega','DATE',''],['total_solares','SMALLINT','']]},
+  {dom:'Inmuebles',name:'solares',desc:'Solares (lotes) — la ubicación clave del proyecto',
+   fields:[['id','BIGSERIAL PK',''],['etapa_id','SMALLINT FK→etapas.id',''],['numero','SMALLINT','# de solar'],['m2','NUMERIC(8,2)',''],['frente','NUMERIC(6,2)',''],['fondo','NUMERIC(6,2)',''],['tipo','VARCHAR(20)','SOLAR/CASA/COMERCIAL'],['estado','VARCHAR(20)','OCUPADO/VACANTE/CONSTRUYENDO'],['cuota_mantenimiento','NUMERIC(12,2)',''],['UNIQUE','(etapa_id,numero)','']]},
+  {dom:'Inmuebles',name:'propietarios',desc:'Dueños de solares',
+   fields:[['id','BIGSERIAL PK',''],['usuario_id','BIGINT FK→usuarios.id NULL',''],['tipo_doc','VARCHAR(10)','CED/PAS/RNC'],['documento','VARCHAR(30) UNIQUE',''],['nombre','VARCHAR(150)',''],['email','VARCHAR(120)',''],['telefono','VARCHAR(20)',''],['direccion_alterna','TEXT',''],['estado','VARCHAR(20) DEFAULT ACTIVO','']]},
+  {dom:'Inmuebles',name:'solar_propietario',desc:'M:N solar–propietario con % titularidad',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['propietario_id','BIGINT FK→propietarios.id',''],['porcentaje','NUMERIC(5,2) DEFAULT 100',''],['principal','BOOLEAN DEFAULT true',''],['desde','DATE',''],['hasta','DATE NULL','']]},
+  {dom:'Inmuebles',name:'residentes',desc:'Personas que viven en el solar',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['nombre','VARCHAR(150)',''],['cedula','VARCHAR(20)',''],['parentesco','VARCHAR(40)',''],['telefono','VARCHAR(20)',''],['es_inquilino','BOOLEAN DEFAULT false',''],['contrato_hasta','DATE NULL','']]},
+  {dom:'Inmuebles',name:'vehiculos',desc:'Vehículos asociados a solar/residente',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['placa','VARCHAR(15) UNIQUE',''],['marca','VARCHAR(40)',''],['modelo','VARCHAR(40)',''],['color','VARCHAR(20)',''],['tag_rfid','VARCHAR(40) NULL','']]},
+
+  {dom:'Acceso / Seguridad',name:'codigos_qr',desc:'QR rotativo: residente, visita, huésped, trabajador',
+   fields:[['id','BIGSERIAL PK',''],['tipo','VARCHAR(20)','RESIDENTE/VISITA/HUESPED/TRABAJADOR'],['solar_id','BIGINT FK→solares.id NULL',''],['portador_nombre','VARCHAR(150)',''],['portador_doc','VARCHAR(30)',''],['vehiculo_placa','VARCHAR(15) NULL',''],['payload','TEXT','JWT firmado'],['firma_hash','VARCHAR(128)',''],['valido_desde','TIMESTAMPTZ',''],['valido_hasta','TIMESTAMPTZ',''],['usos_max','SMALLINT DEFAULT 1',''],['usos_actuales','SMALLINT DEFAULT 0',''],['estado','VARCHAR(15) DEFAULT ACTIVO','ACTIVO/USADO/REVOCADO/VENCIDO'],['creado_por','BIGINT FK→usuarios.id',''],['creado_en','TIMESTAMPTZ DEFAULT now()','']]},
+  {dom:'Acceso / Seguridad',name:'visitantes',desc:'Catálogo de visitas (registro reutilizable)',
+   fields:[['id','BIGSERIAL PK',''],['nombre','VARCHAR(150)',''],['cedula','VARCHAR(30)',''],['telefono','VARCHAR(20)',''],['empresa','VARCHAR(80)',''],['lista_negra','BOOLEAN DEFAULT false','']]},
+  {dom:'Acceso / Seguridad',name:'huespedes',desc:'Huésped registrado (estadía prolongada)',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['nombre','VARCHAR(150)',''],['cedula','VARCHAR(30)',''],['fecha_entrada','DATE',''],['fecha_salida','DATE',''],['observaciones','TEXT','']]},
+  {dom:'Acceso / Seguridad',name:'accesos',desc:'Bitácora de entradas/salidas',
+   fields:[['id','BIGSERIAL PK',''],['fecha_hora','TIMESTAMPTZ DEFAULT now()',''],['direccion','VARCHAR(10)','ENTRADA/SALIDA'],['tipo','VARCHAR(20)','RES/VIS/HUE/TRA/DEL'],['qr_id','BIGINT FK→codigos_qr.id NULL',''],['solar_id','BIGINT FK→solares.id NULL',''],['persona_nombre','VARCHAR(150)',''],['vehiculo_placa','VARCHAR(15) NULL',''],['garita_id','BIGINT FK→garitas.id',''],['usuario_id','BIGINT FK→usuarios.id NULL','guardia'],['estado','VARCHAR(15)','AUTORIZADO/RECHAZADO'],['observaciones','TEXT','']]},
+  {dom:'Acceso / Seguridad',name:'garitas',desc:'Puntos de control físicos',
+   fields:[['id','BIGSERIAL PK',''],['nombre','VARCHAR(60)','Principal/Servicio'],['activa','BOOLEAN DEFAULT true','']]},
+  {dom:'Acceso / Seguridad',name:'trabajadores',desc:'Empleados internos y contratistas',
+   fields:[['id','BIGSERIAL PK',''],['tipo','VARCHAR(20)','EMPLEADO/CONTRATISTA/SEGURIDAD'],['nombre','VARCHAR(150)',''],['cedula','VARCHAR(30) UNIQUE',''],['cargo','VARCHAR(60)',''],['empresa','VARCHAR(120)',''],['turno','VARCHAR(40)',''],['fecha_ingreso','DATE',''],['fecha_salida','DATE NULL',''],['foto_url','TEXT',''],['activo','BOOLEAN DEFAULT true','']]},
+
+  {dom:'Cobranza',name:'conceptos_facturacion',desc:'Catálogo de conceptos de cobro',
+   fields:[['id','SMALLSERIAL PK',''],['codigo','VARCHAR(20) UNIQUE',''],['nombre','VARCHAR(80)',''],['tipo','VARCHAR(20)','CUOTA/MULTA/RESERVA/EXTRA'],['monto_default','NUMERIC(12,2)',''],['itbis','BOOLEAN DEFAULT false','']]},
+  {dom:'Cobranza',name:'cuentas_cobrar',desc:'Documentos por cobrar (cargos)',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['propietario_id','BIGINT FK→propietarios.id',''],['concepto_id','SMALLINT FK→conceptos_facturacion.id',''],['descripcion','VARCHAR(200)',''],['monto','NUMERIC(12,2)',''],['itbis','NUMERIC(12,2) DEFAULT 0',''],['fecha_emision','DATE',''],['fecha_vencimiento','DATE',''],['saldo','NUMERIC(12,2)',''],['estado','VARCHAR(15)','PENDIENTE/VENCIDA/PAGADA/ANULADA'],['recargo_mora','NUMERIC(12,2) DEFAULT 0','']]},
+  {dom:'Cobranza',name:'pagos',desc:'Pagos recibidos',
+   fields:[['id','BIGSERIAL PK',''],['solar_id','BIGINT FK→solares.id',''],['propietario_id','BIGINT FK→propietarios.id',''],['fecha','TIMESTAMPTZ DEFAULT now()',''],['monto','NUMERIC(12,2)',''],['metodo','VARCHAR(20)','EFECTIVO/TRANSFER/TARJETA/CHEQUE'],['referencia','VARCHAR(60)',''],['banco','VARCHAR(60) NULL',''],['ultimos_4','VARCHAR(4) NULL','tarjeta'],['gateway','VARCHAR(20) NULL','AZUL/CARDNET'],['estado','VARCHAR(15)','APROBADO/PENDIENTE/RECHAZADO/ANULADO'],['recibo_num','VARCHAR(20)',''],['comprobante_url','TEXT',''],['usuario_id','BIGINT FK→usuarios.id NULL','']]},
+  {dom:'Cobranza',name:'pago_aplicacion',desc:'Aplicación de pagos a CxC (M:N)',
+   fields:[['id','BIGSERIAL PK',''],['pago_id','BIGINT FK→pagos.id',''],['cxc_id','BIGINT FK→cuentas_cobrar.id',''],['monto_aplicado','NUMERIC(12,2)','']]},
+
+  {dom:'Áreas comunes',name:'areas_comunes',desc:'Catálogo de áreas',
+   fields:[['id','SMALLSERIAL PK',''],['nombre','VARCHAR(80) UNIQUE',''],['descripcion','TEXT',''],['capacidad','SMALLINT',''],['tarifa','NUMERIC(10,2) DEFAULT 0',''],['unidad_tarifa','VARCHAR(10)','HORA/DIA/EVENTO'],['deposito','NUMERIC(10,2) DEFAULT 0',''],['horario','JSONB','{"L-D":"06:00-22:00"}'],['requiere_reserva','BOOLEAN DEFAULT true',''],['activa','BOOLEAN DEFAULT true','']]},
+  {dom:'Áreas comunes',name:'reservas',desc:'Reservas de áreas',
+   fields:[['id','BIGSERIAL PK',''],['area_id','SMALLINT FK→areas_comunes.id',''],['solar_id','BIGINT FK→solares.id',''],['propietario_id','BIGINT FK→propietarios.id',''],['fecha','DATE',''],['hora_inicio','TIME',''],['hora_fin','TIME',''],['descripcion','VARCHAR(150)',''],['cantidad_personas','SMALLINT',''],['monto','NUMERIC(10,2)',''],['cxc_id','BIGINT FK→cuentas_cobrar.id NULL',''],['estado','VARCHAR(15)','PENDIENTE/CONFIRMADA/CANCELADA/COMPLETA'],['creado_en','TIMESTAMPTZ DEFAULT now()','']]},
+
+  {dom:'Comunicaciones',name:'anuncios',desc:'Anuncios masivos a la comunidad',
+   fields:[['id','BIGSERIAL PK',''],['titulo','VARCHAR(200)',''],['cuerpo','TEXT',''],['categoria','VARCHAR(20)',''],['canales','VARCHAR(60)','PUSH,EMAIL,SMS,WHATSAPP'],['segmento','JSONB','{"etapa":1} o {"morosos":true}'],['programado_para','TIMESTAMPTZ',''],['enviado_en','TIMESTAMPTZ',''],['enviado_por','BIGINT FK→usuarios.id',''],['total_destinos','INT',''],['total_leidos','INT DEFAULT 0','']]},
+  {dom:'Comunicaciones',name:'notificaciones',desc:'Notificación individual',
+   fields:[['id','BIGSERIAL PK',''],['anuncio_id','BIGINT FK→anuncios.id NULL',''],['usuario_id','BIGINT FK→usuarios.id',''],['titulo','VARCHAR(200)',''],['cuerpo','TEXT',''],['canal','VARCHAR(15)','PUSH/EMAIL/SMS/WAPP/INTERNA'],['estado','VARCHAR(15)',''],['enviado_en','TIMESTAMPTZ',''],['leido_en','TIMESTAMPTZ NULL','']]},
+  {dom:'Comunicaciones',name:'mensajes',desc:'Conversaciones residente ↔ administración',
+   fields:[['id','BIGSERIAL PK',''],['conversacion_id','BIGINT',''],['de_usuario','BIGINT FK→usuarios.id',''],['para_usuario','BIGINT FK→usuarios.id',''],['cuerpo','TEXT',''],['adjuntos','JSONB',''],['leido','BOOLEAN DEFAULT false',''],['enviado_en','TIMESTAMPTZ DEFAULT now()','']]},
+
+  {dom:'Sistema',name:'auditoria',desc:'Bitácora de cambios sensibles',
+   fields:[['id','BIGSERIAL PK',''],['fecha','TIMESTAMPTZ DEFAULT now()',''],['usuario_id','BIGINT FK→usuarios.id NULL',''],['accion','VARCHAR(20)',''],['tabla','VARCHAR(60)',''],['registro_id','BIGINT NULL',''],['valores_antes','JSONB',''],['valores_despues','JSONB',''],['ip','INET',''],['user_agent','TEXT','']]},
+  {dom:'Sistema',name:'configuracion',desc:'Parámetros del sistema',
+   fields:[['id','SMALLSERIAL PK',''],['clave','VARCHAR(60) UNIQUE',''],['valor','TEXT',''],['descripcion','TEXT','']]},
+];
+
+const groups = [...new Set(tables.map(t=>t.dom))];
+function renderDB(){
+  const cont = document.getElementById('db-cards');
+  cont.innerHTML = groups.map(g=>`<div class="space-y-3"><h3 class="font-bold uppercase text-xs tracking-widest text-emerald-700">${g}</h3>${tables.filter(t=>t.dom===g).map(t=>`<details class="er-card"><summary><h4 class="flex justify-between items-center"><span>${t.name}</span><span class="text-xs font-normal opacity-80">${t.fields.length} campos</span></h4><div class="px-3 py-2 text-xs text-slate-600">${t.desc}</div></summary><ul>${t.fields.map(f=>`<li><span><b>${f[0]}</b><span class="type"> ${f[1].includes('PK')?'<span class="pk">PK</span>':''}${f[1].includes('FK')?'<span class="fk">FK</span>':''} ${f[1].replace('PK','').replace(/FK→[^\s,]+/,'').trim()}</span></span><span class="type">${f[2]||''}</span></li>`).join('')}</ul></details>`).join('')}</div>`).join('');
+}
+document.getElementById('db-expand').addEventListener('click',()=>document.querySelectorAll('#db-cards details').forEach(d=>d.open=!d.open));
+document.getElementById('db-sql').addEventListener('click',()=>{
+  const box = document.getElementById('db-sql-box');
+  box.classList.toggle('hidden');
+  if(!box.dataset.loaded){ box.textContent = generateSQL(); box.dataset.loaded='1'; }
+});
+function generateSQL(){
+  let sql = `-- =====================================================\n-- BD: lagos_de_los_reyes (PostgreSQL 15+)\n-- Estructura: ETAPA + SOLAR\n-- =====================================================\nCREATE SCHEMA IF NOT EXISTS lagos;\nSET search_path = lagos;\n\n`;
+  tables.forEach(t=>{ sql += `-- ${t.dom}: ${t.desc}\nCREATE TABLE ${t.name} (\n` + t.fields.map(f=>`  ${f[0].padEnd(22)} ${f[1].replace('FK→',' -- FK→').replace('PK','PRIMARY KEY')}`).join(',\n') + `\n);\n\n`; });
+  sql += `-- VISTAS DE BI\nCREATE VIEW v_cartera_antiguedad AS\n SELECT s.etapa_id, s.numero AS solar, c.solar_id,\n   SUM(CASE WHEN CURRENT_DATE-c.fecha_vencimiento<=0 THEN c.saldo END) AS corriente,\n   SUM(CASE WHEN CURRENT_DATE-c.fecha_vencimiento BETWEEN 1 AND 30 THEN c.saldo END) AS d_1_30,\n   SUM(CASE WHEN CURRENT_DATE-c.fecha_vencimiento BETWEEN 31 AND 60 THEN c.saldo END) AS d_31_60,\n   SUM(CASE WHEN CURRENT_DATE-c.fecha_vencimiento > 60 THEN c.saldo END) AS d_mas_60\n FROM cuentas_cobrar c JOIN solares s ON s.id=c.solar_id\n WHERE c.estado IN ('PENDIENTE','VENCIDA') GROUP BY 1,2,3;\n\nCREATE VIEW v_recaudacion_mes AS\n SELECT date_trunc('month',fecha) AS mes, metodo, SUM(monto) AS total\n FROM pagos WHERE estado='APROBADO' GROUP BY 1,2;\n\nCREATE VIEW v_accesos_hora AS\n SELECT date_trunc('hour',fecha_hora) AS hora, tipo, direccion, COUNT(*) AS total\n FROM accesos GROUP BY 1,2,3;\n\nCREATE VIEW v_ocupacion_areas AS\n SELECT area_id, date_trunc('day',fecha) AS dia, COUNT(*) AS reservas, SUM(monto) AS ingresos\n FROM reservas WHERE estado='CONFIRMADA' GROUP BY 1,2;\n`;
+  return sql;
+}
+
+/* =============================================================
+   BI
+   ============================================================= */
+const biPages = {
+  finanzas: ()=>`
+    <h2 class="text-xl font-bold mb-4">💰 Finanzas — Cartera y recaudación</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Recaudación total</div><div class="num">${fmt(DB.pagos.reduce((a,p)=>a+p.monto,0))}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Cartera</div><div class="num">${fmt(DB.propietarios.reduce((a,p)=>a+p.saldo,0))}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase"># pagos</div><div class="num">${DB.pagos.length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Ticket promedio</div><div class="num">${fmt(DB.pagos.length?DB.pagos.reduce((a,p)=>a+p.monto,0)/DB.pagos.length:0)}</div></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Cartera por etapa</h3><canvas id="bi-fin-1" height="200"></canvas></div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Métodos de pago</h3><canvas id="bi-fin-2" height="200"></canvas></div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-4 mt-4 text-sm border border-slate-200">
+      <h3 class="font-bold mb-2">KPIs clave</h3>
+      <ul class="grid md:grid-cols-2 gap-2 list-disc pl-5">
+        <li>% morosidad mensual = saldo vencido / facturado mes</li>
+        <li>Días promedio de cobro (DSO)</li>
+        <li>Recaudación por etapa y por concepto</li>
+        <li>Top 10 solares con mayor mora</li>
+        <li>Pagos por canal (presencial / tarjeta / transfer.)</li>
+      </ul>
+    </div>`,
+  acceso: ()=>`
+    <h2 class="text-xl font-bold mb-4">🚧 Acceso — Tráfico</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Accesos hoy</div><div class="num">${DB.accesos.filter(a=>a.fecha.slice(0,10)===today()).length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">QR autorizados</div><div class="num">${DB.accesos.filter(a=>a.estado==='AUTORIZADO').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">QR rechazados</div><div class="num">${DB.accesos.filter(a=>a.estado==='RECHAZADO').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Visitas activas</div><div class="num">${DB.visitas.filter(v=>v.estado==='ACTIVO').length}</div></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Accesos por tipo</h3><canvas id="bi-acc-1" height="200"></canvas></div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Accesos últimos 7 días</h3><canvas id="bi-acc-2" height="200"></canvas></div>
+    </div>`,
+  reservas: ()=>`
+    <h2 class="text-xl font-bold mb-4">🏊 Reservas</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Reservas</div><div class="num">${DB.reservas.length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Confirmadas</div><div class="num">${DB.reservas.filter(r=>r.estado==='CONFIRMADA').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Pendientes pago</div><div class="num">${DB.reservas.filter(r=>r.estado==='PENDIENTE_PAGO').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Ingresos</div><div class="num">${fmt(DB.reservas.filter(r=>r.estado!=='CANCELADA').reduce((a,r)=>a+r.monto,0))}</div></div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Por área</h3><canvas id="bi-res-1" height="180"></canvas></div>`,
+  comunic: ()=>`
+    <h2 class="text-xl font-bold mb-4">📣 Comunicaciones</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Anuncios</div><div class="num">${DB.anuncios.length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Lecturas total</div><div class="num">${DB.anuncios.reduce((a,x)=>a+(x.lecturas||0),0)}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Categorías</div><div class="num">${[...new Set(DB.anuncios.map(a=>a.categoria))].length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Destinos</div><div class="num">${DB.propietarios.length}</div></div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Anuncios por categoría</h3><canvas id="bi-com-1" height="180"></canvas></div>`,
+  seguridad: ()=>`
+    <h2 class="text-xl font-bold mb-4">🛡️ Seguridad</h2>
+    <div class="grid md:grid-cols-4 gap-4 mb-5">
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">QR rechazados</div><div class="num">${DB.accesos.filter(a=>a.estado==='RECHAZADO').length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Trabajadores activos</div><div class="num">${DB.trabajadores.filter(t=>t.activo).length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Visitas hoy</div><div class="num">${DB.visitas.filter(v=>v.creado.slice(0,10)===today()).length}</div></div>
+      <div class="kpi"><div class="text-xs text-slate-500 uppercase">Auditoría</div><div class="num">${DB.auditoria.length}</div></div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-slate-200"><h3 class="font-bold mb-2">Eventos por tipo</h3><canvas id="bi-seg-1" height="180"></canvas></div>`,
+};
+function renderBI(name){
+  document.querySelectorAll('.bi-tab').forEach(b=>b.className='bi-tab px-4 py-2 rounded-full text-sm '+(b.dataset.bi===name?'bg-emerald-700 text-white font-semibold':'bg-white border border-slate-300'));
+  destroyCharts();
+  document.getElementById('bi-content').innerHTML = biPages[name]();
+  setTimeout(()=>renderBICharts(name),50);
+}
+document.querySelectorAll('.bi-tab').forEach(b=>b.addEventListener('click',()=>renderBI(b.dataset.bi)));
+function renderBICharts(name){
+  if(name==='finanzas'){
+    const etapas = {}; DB.propietarios.forEach(p=>etapas[p.etapa]=(etapas[p.etapa]||0)+(p.saldo||0));
+    charts.push(new Chart(document.getElementById('bi-fin-1'),{type:'bar',data:{labels:Object.keys(etapas).map(e=>'Etapa '+e),datasets:[{data:Object.values(etapas),backgroundColor:'#0f5d4a'}]},options:{plugins:{legend:{display:false}}}}));
+    const met = {EFECTIVO:0,TRANSFER:0,TARJETA:0}; DB.pagos.forEach(p=>met[p.metodo]=(met[p.metodo]||0)+p.monto);
+    charts.push(new Chart(document.getElementById('bi-fin-2'),{type:'pie',data:{labels:['Efectivo','Transfer','Tarjeta'],datasets:[{data:[met.EFECTIVO,met.TRANSFER,met.TARJETA],backgroundColor:['#d4a93a','#13836a','#0f5d4a']}]}}));
+  }
+  if(name==='acceso'){
+    const tipos={}; DB.accesos.forEach(a=>tipos[a.tipo]=(tipos[a.tipo]||0)+1);
+    charts.push(new Chart(document.getElementById('bi-acc-1'),{type:'doughnut',data:{labels:Object.keys(tipos).length?Object.keys(tipos):['Sin datos'],datasets:[{data:Object.keys(tipos).length?Object.values(tipos):[1],backgroundColor:['#0f5d4a','#13836a','#d4a93a','#0ea5e9','#a78bfa']}]}}));
+    const dias = []; for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*86400000).toISOString().slice(0,10);dias.push({l:d.slice(8),c:DB.accesos.filter(a=>a.fecha.slice(0,10)===d).length});}
+    charts.push(new Chart(document.getElementById('bi-acc-2'),{type:'bar',data:{labels:dias.map(d=>d.l),datasets:[{data:dias.map(d=>d.c),backgroundColor:'#13836a'}]},options:{plugins:{legend:{display:false}}}}));
+  }
+  if(name==='reservas'){
+    const por={}; DB.reservas.forEach(r=>por[r.area]=(por[r.area]||0)+1);
+    charts.push(new Chart(document.getElementById('bi-res-1'),{type:'bar',data:{labels:Object.keys(por).length?Object.keys(por):['Sin reservas'],datasets:[{data:Object.keys(por).length?Object.values(por):[0],backgroundColor:'#0f5d4a'}]},options:{plugins:{legend:{display:false}}}}));
+  }
+  if(name==='comunic'){
+    const cat={}; DB.anuncios.forEach(a=>cat[a.categoria]=(cat[a.categoria]||0)+1);
+    charts.push(new Chart(document.getElementById('bi-com-1'),{type:'pie',data:{labels:Object.keys(cat),datasets:[{data:Object.values(cat),backgroundColor:['#0f5d4a','#13836a','#d4a93a','#94a3b8']}]}}));
+  }
+  if(name==='seguridad'){
+    const data = {Visitas: DB.visitas.length, 'QR rechazados': DB.accesos.filter(a=>a.estado==='RECHAZADO').length, 'Accesos OK': DB.accesos.filter(a=>a.estado==='AUTORIZADO').length, Trabajadores: DB.trabajadores.length};
+    charts.push(new Chart(document.getElementById('bi-seg-1'),{type:'bar',data:{labels:Object.keys(data),datasets:[{data:Object.values(data),backgroundColor:['#0f5d4a','#dc2626','#13836a','#0ea5e9']}]},options:{plugins:{legend:{display:false}}}}));
+  }
+}
+
+/* =============================================================
+   INIT
+   ============================================================= */
+loadDB();
+showView('home');
+renderHomeStats();
+</script>
+</body>
+</html>
